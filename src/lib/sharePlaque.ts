@@ -1,0 +1,274 @@
+import { formatUsd, type RoundAppraisal, type RoundSubmission } from "@/types/game";
+
+function loadImg(src: string): Promise<HTMLImageElement> {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    img.onload = () => resolve(img);
+    img.onerror = (err) => reject(err);
+    img.src = src;
+  });
+}
+
+function wrapLines(
+  ctx: CanvasRenderingContext2D,
+  text: string,
+  maxWidth: number,
+  maxLines = 4
+): string[] {
+  const words = text.split(/\s+/);
+  const lines: string[] = [];
+  let current = "";
+
+  for (const word of words) {
+    const test = current ? `${current} ${word}` : word;
+    if (ctx.measureText(test).width <= maxWidth) {
+      current = test;
+    } else {
+      if (current) lines.push(current);
+      current = word;
+      if (lines.length >= maxLines - 1) break;
+    }
+  }
+  if (current && lines.length < maxLines) {
+    lines.push(current);
+  }
+  return lines;
+}
+
+export async function renderSharePlaqueBlob({
+  submission,
+  appraisal,
+  percentileLabel,
+  streak,
+}: {
+  submission: RoundSubmission;
+  appraisal: RoundAppraisal;
+  percentileLabel: string;
+  streak: number;
+}): Promise<Blob> {
+  const W = 1080;
+  const H = 1920;
+
+  const canvas = document.createElement("canvas");
+  canvas.width = W;
+  canvas.height = H;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("Canvas 2D context unavailable");
+
+  // 1. Deep gallery wall background + subtle stripes
+  ctx.fillStyle = "#14110f";
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = "rgba(244, 235, 217, 0.02)";
+  for (let x = 0; x < W; x += 28) {
+    ctx.fillRect(x, 0, 4, H);
+  }
+
+  // 2. Outer antique gold pixel double-frame
+  ctx.strokeStyle = "#d4af37";
+  ctx.lineWidth = 10;
+  ctx.strokeRect(40, 40, W - 80, H - 80);
+  ctx.strokeStyle = "#8f721e";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(62, 62, W - 124, H - 124);
+
+  // Corner gold rivets
+  const rivets = [
+    [82, 82],
+    [W - 98, 82],
+    [82, H - 98],
+    [W - 98, H - 98],
+  ];
+  ctx.fillStyle = "#d4af37";
+  for (const [rx, ry] of rivets) {
+    ctx.fillRect(rx, ry, 16, 16);
+  }
+
+  // 3. Header
+  ctx.textAlign = "center";
+  ctx.fillStyle = "#d4af37";
+  ctx.font = 'bold 58px "Press Start 2P", monospace';
+  ctx.fillText("FORGER", W / 2, 168);
+
+  ctx.fillStyle = "#f4ebd9";
+  ctx.font = 'bold 26px "Space Mono", monospace';
+  ctx.fillText("OFFICIAL MUSEUM APPRAISAL", W / 2, 218);
+
+  // 4. Gold-framed forged painting area
+  const frameX = 150;
+  const frameY = 270;
+  const frameW = W - 300; // 780
+  const frameH = 820;
+
+  ctx.fillStyle = "#1e1915";
+  ctx.fillRect(frameX, frameY, frameW, frameH);
+  ctx.strokeStyle = "#d4af37";
+  ctx.lineWidth = 12;
+  ctx.strokeRect(frameX, frameY, frameW, frameH);
+
+  const innerPad = 24;
+  const innerX = frameX + innerPad;
+  const innerY = frameY + innerPad;
+  const innerW = frameW - innerPad * 2;
+  const innerH = frameH - innerPad * 2;
+
+  if (appraisal.confiscated) {
+    // CONFISCATED BY INTERPOL stamp replacing NSFW image
+    ctx.fillStyle = "#1a1410";
+    ctx.fillRect(innerX, innerY, innerW, innerH);
+
+    ctx.save();
+    ctx.translate(W / 2, innerY + innerH / 2);
+    ctx.rotate(-0.14);
+    ctx.fillStyle = "#c93b3b";
+    ctx.fillRect(-310, -90, 620, 180);
+    ctx.strokeStyle = "#f4ebd9";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(-298, -78, 596, 156);
+    ctx.fillStyle = "#f4ebd9";
+    ctx.font = 'bold 34px "Press Start 2P", monospace';
+    ctx.fillText("CONFISCATED", 0, -10);
+    ctx.font = 'bold 28px "Press Start 2P", monospace';
+    ctx.fillText("BY INTERPOL", 0, 44);
+    ctx.restore();
+  } else if (submission.compositeDataUrl) {
+    try {
+      const img = await loadImg(submission.compositeDataUrl);
+      const scale = Math.min(innerW / img.width, innerH / img.height);
+      const drawW = Math.round(img.width * scale);
+      const drawH = Math.round(img.height * scale);
+      const drawX = Math.round(innerX + (innerW - drawW) / 2);
+      const drawY = Math.round(innerY + (innerH - drawH) / 2);
+
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(img, drawX, drawY, drawW, drawH);
+    } catch {
+      ctx.fillStyle = "#26201b";
+      ctx.fillRect(innerX, innerY, innerW, innerH);
+    }
+  }
+
+  // 5. Artwork Title & Valuation
+  ctx.fillStyle = "#f4ebd9";
+  ctx.font = 'bold 30px "Space Mono", monospace';
+  ctx.fillText(
+    `${submission.artwork.title.toUpperCase()} (${submission.artwork.year})`,
+    W / 2,
+    1155
+  );
+
+  // Valuation
+  ctx.fillStyle = appraisal.valuationUsd > 0 ? "#d4af37" : "#c93b3b";
+  ctx.font = 'bold 64px "Press Start 2P", monospace';
+  ctx.fillText(formatUsd(appraisal.valuationUsd), W / 2, 1255);
+
+  // Persona Stamp Badge
+  const stampText = appraisal.personaStamp.toUpperCase();
+  ctx.font = 'bold 24px "Press Start 2P", monospace';
+  const stampW = Math.min(W - 200, Math.max(360, ctx.measureText(stampText).width + 72));
+  const stampX = (W - stampW) / 2;
+  const stampY = 1295;
+  ctx.fillStyle = appraisal.confiscated || appraisal.isGraffiti ? "#c93b3b" : "#d4af37";
+  ctx.fillRect(stampX, stampY, stampW, 66);
+  ctx.strokeStyle = "#f4ebd9";
+  ctx.lineWidth = 4;
+  ctx.strokeRect(stampX, stampY, stampW, 66);
+
+  ctx.fillStyle = appraisal.confiscated || appraisal.isGraffiti ? "#f4ebd9" : "#1a1410";
+  ctx.fillText(stampText, W / 2, stampY + 44);
+
+  // 6. Museum Cream Critic Roast Plaque
+  const plaqueX = 110;
+  const plaqueY = 1405;
+  const plaqueW = W - 220;
+  const plaqueH = 260;
+
+  ctx.fillStyle = "#f4ebd9";
+  ctx.fillRect(plaqueX, plaqueY, plaqueW, plaqueH);
+  ctx.strokeStyle = "#d4af37";
+  ctx.lineWidth = 8;
+  ctx.strokeRect(plaqueX, plaqueY, plaqueW, plaqueH);
+
+  ctx.fillStyle = "#1a1410";
+  ctx.font = 'bold 30px "Space Mono", monospace';
+  const lines = wrapLines(ctx, `"${appraisal.criticRoast}"`, plaqueW - 80, 4);
+  const startY = plaqueY + 72;
+  lines.forEach((line, i) => {
+    ctx.fillText(line, W / 2, startY + i * 42);
+  });
+
+  ctx.fillStyle = "#6e5a22";
+  ctx.font = 'bold 24px "Space Mono", monospace';
+  ctx.fillText(`— ${appraisal.personaName}`, W / 2, plaqueY + plaqueH - 32);
+
+  // 7. Percentile & Streak + Footer
+  ctx.fillStyle = "#f4ebd9";
+  ctx.font = 'bold 26px "Space Mono", monospace';
+  ctx.fillText(
+    `${percentileLabel}  •  ${Math.max(1, streak)}-Day Heist Streak`,
+    W / 2,
+    1745
+  );
+
+  ctx.fillStyle = "#d4af37";
+  ctx.font = 'bold 28px "Press Start 2P", monospace';
+  ctx.fillText("forger.app", W / 2, 1820);
+
+  return new Promise((resolve, reject) => {
+    canvas.toBlob((blob) => {
+      if (!blob) reject(new Error("Failed to encode Share Plaque PNG"));
+      else resolve(blob);
+    }, "image/png");
+  });
+}
+
+export async function exportSharePlaque({
+  submission,
+  appraisal,
+  percentileLabel,
+  streak,
+}: {
+  submission: RoundSubmission;
+  appraisal: RoundAppraisal;
+  percentileLabel: string;
+  streak: number;
+}): Promise<"shared" | "downloaded"> {
+  const blob = await renderSharePlaqueBlob({
+    submission,
+    appraisal,
+    percentileLabel,
+    streak,
+  });
+
+  const filename = `forger-${submission.artwork.id}-plaque.png`;
+  const file = new File([blob], filename, { type: "image/png" });
+
+  // Use native Web Share API with file when available on mobile
+  if (
+    typeof navigator !== "undefined" &&
+    typeof navigator.canShare === "function" &&
+    navigator.canShare({ files: [file] }) &&
+    typeof navigator.share === "function"
+  ) {
+    try {
+      await navigator.share({
+        title: `FORGER — ${formatUsd(appraisal.valuationUsd)} Appraisal`,
+        text: `My "${submission.artwork.title}" forgery was appraised at ${formatUsd(appraisal.valuationUsd)}!`,
+        files: [file],
+      });
+      return "shared";
+    } catch {
+      // User cancelled share or browser rejected; fall back to direct PNG download
+    }
+  }
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1500);
+  return "downloaded";
+}

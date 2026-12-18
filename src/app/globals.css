@@ -1,0 +1,215 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-gallery: #14110f;
+  --color-velvet: #1e1915;
+  --color-velvet-deep: #171310;
+  --color-gold: #d4af37;
+  --color-gold-bright: #f0cf65;
+  --color-gold-dim: #8f721e;
+  --color-cream: #f4ebd9;
+  --color-cream-dim: #d8ccb4;
+  --color-crimson: #c93b3b;
+  --color-crimson-dim: #8a2222;
+  --color-ink: #1a1410;
+
+  --font-pixel: var(--font-press-start-2p), "Courier New", monospace;
+  --font-mono: var(--font-space-mono), ui-monospace, SFMono-Regular, monospace;
+}
+
+:root {
+  --bg-gallery: #14110f;
+  --bg-velvet: #1e1915;
+  --accent-gold: #d4af37;
+  --surface-cream: #f4ebd9;
+  --alert-crimson: #c93b3b;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100dvh;
+  width: 100%;
+  background-color: var(--bg-gallery);
+  color: var(--surface-cream);
+  overscroll-behavior: none;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Crisp nearest-neighbor rendering for 16-bit sprites & paintings */
+.pixelated {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+}
+
+/* Subtle gallery wallpaper dither texture */
+.gallery-backdrop {
+  background-color: #14110f;
+  background-image:
+    radial-gradient(circle at 50% 15%, rgba(212, 175, 55, 0.08), transparent 55%),
+    repeating-linear-gradient(
+      90deg,
+      rgba(255, 245, 220, 0.015) 0px,
+      rgba(255, 245, 220, 0.015) 2px,
+      transparent 2px,
+      transparent 16px
+    );
+}
+
+/* 16-bit stepped pixel border system (3px stepped corners, zero blur) */
+.pixel-box {
+  position: relative;
+  border: 0;
+  box-shadow:
+    0 -3px 0 0 var(--px-border, #d4af37),
+    0 3px 0 0 var(--px-border, #d4af37),
+    -3px 0 0 0 var(--px-border, #d4af37),
+    3px 0 0 0 var(--px-border, #d4af37),
+    0 6px 0 0 var(--px-drop, rgba(0, 0, 0, 0.55)),
+    inset 0 3px 0 0 var(--px-hi, rgba(255, 255, 255, 0.12)),
+    inset 0 -3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.35));
+}
+
+.pixel-box-sm {
+  position: relative;
+  border: 0;
+  box-shadow:
+    0 -2px 0 0 var(--px-border, #d4af37),
+    0 2px 0 0 var(--px-border, #d4af37),
+    -2px 0 0 0 var(--px-border, #d4af37),
+    2px 0 0 0 var(--px-border, #d4af37),
+    inset 0 2px 0 0 var(--px-hi, rgba(255, 255, 255, 0.14)),
+    inset 0 -2px 0 0 var(--px-lo, rgba(0, 0, 0, 0.3));
+}
+
+/* Tactile 16-bit button press states */
+.pixel-btn {
+  position: relative;
+  border: 0;
+  cursor: pointer;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 60ms steps(2), filter 80ms linear, box-shadow 60ms steps(2);
+  box-shadow:
+    0 -3px 0 0 var(--px-border, #d4af37),
+    0 3px 0 0 var(--px-border, #d4af37),
+    -3px 0 0 0 var(--px-border, #d4af37),
+    3px 0 0 0 var(--px-border, #d4af37),
+    0 6px 0 0 var(--px-depth, #5c4610),
+    inset 0 3px 0 0 var(--px-hi, rgba(255, 255, 255, 0.28)),
+    inset 0 -3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.25));
+}
+
+.pixel-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
+}
+
+.pixel-btn:active:not(:disabled) {
+  transform: translateY(3px);
+  box-shadow:
+    0 -3px 0 0 var(--px-border, #d4af37),
+    0 3px 0 0 var(--px-border, #d4af37),
+    -3px 0 0 0 var(--px-border, #d4af37),
+    3px 0 0 0 var(--px-border, #d4af37),
+    0 2px 0 0 var(--px-depth, #5c4610),
+    inset 0 3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.25)),
+    inset 0 -2px 0 0 var(--px-hi, rgba(255, 255, 255, 0.15));
+}
+
+.pixel-btn:focus-visible {
+  outline: 2px solid #f4ebd9;
+  outline-offset: 5px;
+}
+
+.pixel-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* ==========================================
+   PHASE 2: 16-BIT GAMEPLAY ANIMATIONS
+   ========================================== */
+
+/* Subtle dark pixel checkerboard inside the cutout mask */
+.cutout-checkerboard {
+  background-color: #1b1613;
+  background-image:
+    linear-gradient(45deg, #26201b 25%, transparent 25%),
+    linear-gradient(-45deg, #26201b 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #26201b 75%),
+    linear-gradient(-45deg, transparent 75%, #26201b 75%);
+  background-size: 12px 12px;
+  background-position: 0 0, 0 6px, 6px -6px, -6px 0;
+}
+
+/* Pulsing antique-gold target highlight during Memorize Peek */
+@keyframes pulseGoldZone {
+  0%, 100% {
+    box-shadow:
+      0 0 0 2px #14110f,
+      0 0 0 4px #d4af37,
+      inset 0 0 0 2px rgba(212, 175, 55, 0.35);
+    background-color: rgba(212, 175, 55, 0.08);
+  }
+  50% {
+    box-shadow:
+      0 0 0 2px #14110f,
+      0 0 0 5px #f0cf65,
+      inset 0 0 0 3px rgba(240, 207, 101, 0.55);
+    background-color: rgba(240, 207, 101, 0.22);
+  }
+}
+
+.mask-pulse-gold {
+  animation: pulseGoldZone 0.9s steps(3) infinite;
+}
+
+/* Stepped pixel velvet curtain snapping shut over the cutout mask */
+@keyframes velvetCurtainSnap {
+  0% {
+    transform: scaleY(0);
+    opacity: 0.9;
+  }
+  100% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.curtain-snap {
+  transform-origin: top center;
+  animation: velvetCurtainSnap 300ms steps(5) forwards;
+}
+
+/* 8-Bit Curator left-to-right magnifying glass sweep across frames */
+@keyframes curatorSweep {
+  0% {
+    transform: translateX(-34%);
+  }
+  50% {
+    transform: translateX(34%);
+  }
+  100% {
+    transform: translateX(-34%);
+  }
+}
+
+@keyframes curatorBob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+.curator-sweep {
+  animation: curatorSweep 2.4s steps(12) infinite;
+}
+
+.curator-bob {
+  animation: curatorBob 0.55s steps(2) infinite;
+}
+
