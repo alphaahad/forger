@@ -5,15 +5,21 @@ import type { TelemetryEvent } from "@/lib/telemetry";
 
 interface TelemetryDrawerProps {
   events: TelemetryEvent[];
+  appraisalSource?: "gemini" | "fallback" | null;
   onClear: () => void;
+  onResetDemo: () => void;
 }
 
-export function TelemetryDrawer({ events, onClear }: TelemetryDrawerProps) {
+export function TelemetryDrawer({
+  events,
+  appraisalSource,
+  onClear,
+  onResetDemo,
+}: TelemetryDrawerProps) {
   const [open, setOpen] = useState(false);
 
   const totalCostUsd = useMemo(
-    () =>
-      events.reduce((sum, ev) => sum + (ev.estCostUsd ?? 0), 0),
+    () => events.reduce((sum, ev) => sum + (ev.estCostUsd ?? 0), 0),
     [events]
   );
 
@@ -31,10 +37,10 @@ export function TelemetryDrawer({ events, onClear }: TelemetryDrawerProps) {
       <button
         type="button"
         onClick={() => setOpen((prev) => !prev)}
-        className="pointer-events-auto pixel-box-sm flex items-center gap-2 bg-velvet-deep px-3 py-2 text-gold hover:bg-velvet cursor-pointer"
+        className="pointer-events-auto pixel-box-sm flex items-center gap-2 bg-velvet-deep px-3 py-2 text-gold-bright hover:bg-velvet cursor-pointer"
         style={
           {
-            "--px-border": "#d4af37",
+            "--px-border": "#f5c542",
             "--px-hi": "rgba(244,235,217,0.12)",
             "--px-lo": "rgba(0,0,0,0.45)",
           } as React.CSSProperties
@@ -51,35 +57,54 @@ export function TelemetryDrawer({ events, onClear }: TelemetryDrawerProps) {
 
       {/* Expandable Live Event Stream Panel */}
       {open && (
-        <div
-          className="pointer-events-auto mt-2 flex flex-1 min-h-0 w-[336px] flex-col bg-velvet-deep border-[3px] border-gold shadow-[0_8px_24px_rgba(0,0,0,0.75)] overflow-hidden"
-        >
+        <div className="pointer-events-auto mt-2 flex flex-1 min-h-0 w-[340px] flex-col bg-velvet-deep border-[3px] border-gold shadow-[0_8px_24px_rgba(0,0,0,0.75)] overflow-hidden">
           {/* Metrics Header */}
           <div className="shrink-0 border-b-2 border-gold-dim bg-velvet px-3 py-2.5">
             <div className="flex items-center justify-between gap-2">
-              <span className="font-pixel text-[8px] text-gold uppercase">
+              <span className="font-pixel text-[8px] text-gold-bright uppercase">
                 LIVE EVENT STREAM
               </span>
-              <button
-                type="button"
-                onClick={onClear}
-                className="font-mono text-[10px] font-bold text-cream/65 hover:text-crimson cursor-pointer"
-              >
-                [CLEAR]
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={onResetDemo}
+                  className="font-mono text-[10px] font-bold text-gold hover:text-cream cursor-pointer"
+                >
+                  [Reset Demo]
+                </button>
+                <button
+                  type="button"
+                  onClick={onClear}
+                  className="font-mono text-[10px] font-bold text-cream/65 hover:text-crimson cursor-pointer"
+                >
+                  [CLEAR]
+                </button>
+              </div>
             </div>
 
-            <div className="mt-2 grid grid-cols-2 gap-2">
+            <div className="mt-2 grid grid-cols-3 gap-1.5">
               <div className="bg-velvet-deep border border-gold-dim/60 px-2 py-1.5">
-                <p className="font-mono text-[9px] text-cream/60">VISION COST</p>
-                <p className="font-pixel text-[9px] text-gold mt-0.5">
+                <p className="font-mono text-[8px] text-cream/60">VISION COST</p>
+                <p className="font-pixel text-[8px] text-gold-bright mt-0.5">
                   ${totalCostUsd.toFixed(3)}
                 </p>
               </div>
               <div className="bg-velvet-deep border border-gold-dim/60 px-2 py-1.5">
-                <p className="font-mono text-[9px] text-cream/60">LAST LATENCY</p>
-                <p className="font-pixel text-[9px] text-cream mt-0.5">
+                <p className="font-mono text-[8px] text-cream/60">LATENCY</p>
+                <p className="font-pixel text-[8px] text-cream mt-0.5">
                   {latestLatencyMs !== null ? `${latestLatencyMs}ms` : "—"}
+                </p>
+              </div>
+              <div className="bg-velvet-deep border border-gold-dim/60 px-2 py-1.5">
+                <p className="font-mono text-[8px] text-cream/60">AI SOURCE</p>
+                <p
+                  className={`font-pixel text-[8px] mt-0.5 uppercase ${
+                    appraisalSource === "gemini"
+                      ? "text-emerald-300"
+                      : "text-cream/85"
+                  }`}
+                >
+                  {appraisalSource ?? "IDLE"}
                 </p>
               </div>
             </div>
@@ -98,7 +123,7 @@ export function TelemetryDrawer({ events, onClear }: TelemetryDrawerProps) {
                   className="border border-gold-dim/50 bg-gallery/90 p-2"
                 >
                   <div className="flex items-center justify-between gap-2">
-                    <span className="font-pixel text-[8px] text-gold truncate">
+                    <span className="font-pixel text-[8px] text-gold-bright truncate">
                       {ev.event}
                     </span>
                     <span className="font-mono text-[9px] text-cream/55 shrink-0">
@@ -114,7 +139,7 @@ export function TelemetryDrawer({ events, onClear }: TelemetryDrawerProps) {
                         </span>
                       )}
                       {ev.estCostUsd !== undefined && (
-                        <span className="bg-velvet px-1 py-0.5 text-gold">
+                        <span className="bg-velvet px-1 py-0.5 text-gold-bright">
                           est ${ev.estCostUsd.toFixed(3)}
                         </span>
                       )}

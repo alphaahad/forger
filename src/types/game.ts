@@ -1,6 +1,6 @@
 import type { Artwork } from "@/data/artworks";
 
-export type GameMode = "daily" | "archive";
+export type GameMode = "daily" | "archive" | "rematch";
 
 export type GamePhase =
   | "splash"
@@ -10,6 +10,14 @@ export type GamePhase =
   | "results";
 
 export type BrushSizeKey = "S" | "M" | "L";
+export type DrawTool = "brush" | "fill";
+export type PlaqueFrameStyle = "bronze" | "gold" | "interpol";
+export type PaywallTrigger =
+  | "rematch"
+  | "archive"
+  | "forensics"
+  | "frame"
+  | "challenge";
 
 export const BRUSH_PIXEL_SIZES: Record<BrushSizeKey, number> = {
   S: 6,
@@ -17,18 +25,21 @@ export const BRUSH_PIXEL_SIZES: Record<BrushSizeKey, number> = {
   L: 16,
 };
 
-export interface PixelBlock {
-  x: number;
-  y: number;
-  size: number;
-  color: string;
-}
-
-export interface PixelStroke {
+export interface PixelBrushStroke {
+  kind: "brush";
   color: string;
   size: number;
   blocks: Array<{ x: number; y: number }>;
 }
+
+export interface PixelFillAction {
+  kind: "fill";
+  color: string;
+  x: number;
+  y: number;
+}
+
+export type PixelStroke = PixelBrushStroke | PixelFillAction;
 
 export interface PeekTelemetry {
   peekAllocatedSec: number;
@@ -55,6 +66,9 @@ export interface RoundAppraisal {
   criticRoast: string;
   personaName: string;
   personaStamp: string;
+  proportionScore: number; // 0-100
+  colorMatchScore: number; // 0-100
+  chaosScore: number; // 0-100
   isGraffiti: boolean;
   isNsfw: boolean;
   confiscated: boolean;
@@ -68,10 +82,22 @@ export interface AppraisalResponse {
   globalPercentile: number;
   topPercent: number;
   percentileLabel: string;
-  provider: "gemini" | "fallback";
+  source: "gemini" | "fallback";
   latencyMs: number;
   estimatedCostUsd: number;
   rounds: RoundAppraisal[];
+}
+
+export interface MuseumWallEntry {
+  id: string;
+  artworkId: string;
+  title: string;
+  valuationUsd: number;
+  personaStamp: string;
+  criticRoast: string;
+  compositeDataUrl: string;
+  confiscated: boolean;
+  createdAt: string;
 }
 
 /**
@@ -79,13 +105,13 @@ export interface AppraisalResponse {
  * - Daily Round 1 (Easy): 5s
  * - Daily Round 2 (Medium): 4s
  * - Daily Round 3 (Boss): 3s
- * - Single-round Archive: 5s
+ * - Single-round Archive / Rematch: 5s
  */
 export function getPeekDurationSec(
   mode: GameMode,
   roundIndex: number
 ): number {
-  if (mode === "archive") return 5;
+  if (mode === "archive" || mode === "rematch") return 5;
   const schedule = [5, 4, 3];
   return schedule[roundIndex] ?? 3;
 }

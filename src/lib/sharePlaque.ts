@@ -1,4 +1,9 @@
-import { formatUsd, type RoundAppraisal, type RoundSubmission } from "@/types/game";
+import {
+  formatUsd,
+  type PlaqueFrameStyle,
+  type RoundAppraisal,
+  type RoundSubmission,
+} from "@/types/game";
 
 function loadImg(src: string): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
@@ -36,19 +41,59 @@ function wrapLines(
   return lines;
 }
 
+const FRAME_THEMES: Record<
+  PlaqueFrameStyle,
+  {
+    bg: string;
+    outerBorder: string;
+    innerBorder: string;
+    headerColor: string;
+    subtitle: string;
+    showFooterWatermark: boolean;
+  }
+> = {
+  bronze: {
+    bg: "#16120f",
+    outerBorder: "#b07d44",
+    innerBorder: "#6e4b24",
+    headerColor: "#d9a05b",
+    subtitle: "CLASSIC BRONZE APPRAISAL",
+    showFooterWatermark: true,
+  },
+  gold: {
+    bg: "#14100d",
+    outerBorder: "#f5c542",
+    innerBorder: "#9c7316",
+    headerColor: "#f5c542",
+    subtitle: "GILDED COLLECTOR EDITION",
+    showFooterWatermark: true,
+  },
+  interpol: {
+    bg: "#120d0e",
+    outerBorder: "#c93b3b",
+    innerBorder: "#7d1927",
+    headerColor: "#f4ebd9",
+    subtitle: "INTERPOL CLASSIFIED DOSSIER",
+    showFooterWatermark: false,
+  },
+};
+
 export async function renderSharePlaqueBlob({
   submission,
   appraisal,
   percentileLabel,
   streak,
+  frameStyle = "bronze",
 }: {
   submission: RoundSubmission;
   appraisal: RoundAppraisal;
   percentileLabel: string;
   streak: number;
+  frameStyle?: PlaqueFrameStyle;
 }): Promise<Blob> {
   const W = 1080;
   const H = 1920;
+  const theme = FRAME_THEMES[frameStyle];
 
   const canvas = document.createElement("canvas");
   canvas.width = W;
@@ -56,53 +101,56 @@ export async function renderSharePlaqueBlob({
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D context unavailable");
 
-  // 1. Deep gallery wall background + subtle stripes
-  ctx.fillStyle = "#14110f";
+  // 1. Background + subtle gallery stripes
+  ctx.fillStyle = theme.bg;
   ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = "rgba(244, 235, 217, 0.02)";
+  ctx.fillStyle =
+    frameStyle === "interpol"
+      ? "rgba(201, 59, 59, 0.04)"
+      : "rgba(244, 235, 217, 0.025)";
   for (let x = 0; x < W; x += 28) {
     ctx.fillRect(x, 0, 4, H);
   }
 
-  // 2. Outer antique gold pixel double-frame
-  ctx.strokeStyle = "#d4af37";
-  ctx.lineWidth = 10;
+  // 2. Double pixel frame
+  ctx.strokeStyle = theme.outerBorder;
+  ctx.lineWidth = 12;
   ctx.strokeRect(40, 40, W - 80, H - 80);
-  ctx.strokeStyle = "#8f721e";
+  ctx.strokeStyle = theme.innerBorder;
   ctx.lineWidth = 4;
-  ctx.strokeRect(62, 62, W - 124, H - 124);
+  ctx.strokeRect(64, 64, W - 128, H - 128);
 
-  // Corner gold rivets
+  // Corner rivets
   const rivets = [
     [82, 82],
     [W - 98, 82],
     [82, H - 98],
     [W - 98, H - 98],
   ];
-  ctx.fillStyle = "#d4af37";
+  ctx.fillStyle = theme.outerBorder;
   for (const [rx, ry] of rivets) {
     ctx.fillRect(rx, ry, 16, 16);
   }
 
   // 3. Header
   ctx.textAlign = "center";
-  ctx.fillStyle = "#d4af37";
+  ctx.fillStyle = theme.headerColor;
   ctx.font = 'bold 58px "Press Start 2P", monospace';
   ctx.fillText("FORGER", W / 2, 168);
 
-  ctx.fillStyle = "#f4ebd9";
+  ctx.fillStyle = frameStyle === "interpol" ? "#c93b3b" : "#f4ebd9";
   ctx.font = 'bold 26px "Space Mono", monospace';
-  ctx.fillText("OFFICIAL MUSEUM APPRAISAL", W / 2, 218);
+  ctx.fillText(theme.subtitle, W / 2, 218);
 
-  // 4. Gold-framed forged painting area
+  // 4. Framed forged painting area
   const frameX = 150;
   const frameY = 270;
-  const frameW = W - 300; // 780
+  const frameW = W - 300;
   const frameH = 820;
 
   ctx.fillStyle = "#1e1915";
   ctx.fillRect(frameX, frameY, frameW, frameH);
-  ctx.strokeStyle = "#d4af37";
+  ctx.strokeStyle = theme.outerBorder;
   ctx.lineWidth = 12;
   ctx.strokeRect(frameX, frameY, frameW, frameH);
 
@@ -113,7 +161,6 @@ export async function renderSharePlaqueBlob({
   const innerH = frameH - innerPad * 2;
 
   if (appraisal.confiscated) {
-    // CONFISCATED BY INTERPOL stamp replacing NSFW image
     ctx.fillStyle = "#1a1410";
     ctx.fillRect(innerX, innerY, innerW, innerH);
 
@@ -157,24 +204,32 @@ export async function renderSharePlaqueBlob({
     1155
   );
 
-  // Valuation
-  ctx.fillStyle = appraisal.valuationUsd > 0 ? "#d4af37" : "#c93b3b";
+  ctx.fillStyle = appraisal.valuationUsd >= 500 ? "#f5c542" : "#c93b3b";
   ctx.font = 'bold 64px "Press Start 2P", monospace';
   ctx.fillText(formatUsd(appraisal.valuationUsd), W / 2, 1255);
 
   // Persona Stamp Badge
   const stampText = appraisal.personaStamp.toUpperCase();
   ctx.font = 'bold 24px "Press Start 2P", monospace';
-  const stampW = Math.min(W - 200, Math.max(360, ctx.measureText(stampText).width + 72));
+  const stampW = Math.min(
+    W - 200,
+    Math.max(360, ctx.measureText(stampText).width + 72)
+  );
   const stampX = (W - stampW) / 2;
   const stampY = 1295;
-  ctx.fillStyle = appraisal.confiscated || appraisal.isGraffiti ? "#c93b3b" : "#d4af37";
+  ctx.fillStyle =
+    appraisal.confiscated || appraisal.isGraffiti || frameStyle === "interpol"
+      ? "#c93b3b"
+      : theme.outerBorder;
   ctx.fillRect(stampX, stampY, stampW, 66);
   ctx.strokeStyle = "#f4ebd9";
   ctx.lineWidth = 4;
   ctx.strokeRect(stampX, stampY, stampW, 66);
 
-  ctx.fillStyle = appraisal.confiscated || appraisal.isGraffiti ? "#f4ebd9" : "#1a1410";
+  ctx.fillStyle =
+    appraisal.confiscated || appraisal.isGraffiti || frameStyle === "interpol"
+      ? "#f4ebd9"
+      : "#1a1410";
   ctx.fillText(stampText, W / 2, stampY + 44);
 
   // 6. Museum Cream Critic Roast Plaque
@@ -185,7 +240,7 @@ export async function renderSharePlaqueBlob({
 
   ctx.fillStyle = "#f4ebd9";
   ctx.fillRect(plaqueX, plaqueY, plaqueW, plaqueH);
-  ctx.strokeStyle = "#d4af37";
+  ctx.strokeStyle = theme.outerBorder;
   ctx.lineWidth = 8;
   ctx.strokeRect(plaqueX, plaqueY, plaqueW, plaqueH);
 
@@ -201,7 +256,7 @@ export async function renderSharePlaqueBlob({
   ctx.font = 'bold 24px "Space Mono", monospace';
   ctx.fillText(`— ${appraisal.personaName}`, W / 2, plaqueY + plaqueH - 32);
 
-  // 7. Percentile & Streak + Footer
+  // 7. Percentile & Streak + Optional Watermark Footer
   ctx.fillStyle = "#f4ebd9";
   ctx.font = 'bold 26px "Space Mono", monospace';
   ctx.fillText(
@@ -210,9 +265,15 @@ export async function renderSharePlaqueBlob({
     1745
   );
 
-  ctx.fillStyle = "#d4af37";
-  ctx.font = 'bold 28px "Press Start 2P", monospace';
-  ctx.fillText("forger.app", W / 2, 1820);
+  if (theme.showFooterWatermark) {
+    ctx.fillStyle = theme.outerBorder;
+    ctx.font = 'bold 28px "Press Start 2P", monospace';
+    ctx.fillText("forger.app", W / 2, 1820);
+  } else {
+    ctx.fillStyle = "#c93b3b";
+    ctx.font = 'bold 22px "Press Start 2P", monospace';
+    ctx.fillText("CASE FILE // CLEARANCE LEVEL S", W / 2, 1820);
+  }
 
   return new Promise((resolve, reject) => {
     canvas.toBlob((blob) => {
@@ -227,23 +288,25 @@ export async function exportSharePlaque({
   appraisal,
   percentileLabel,
   streak,
+  frameStyle = "bronze",
 }: {
   submission: RoundSubmission;
   appraisal: RoundAppraisal;
   percentileLabel: string;
   streak: number;
+  frameStyle?: PlaqueFrameStyle;
 }): Promise<"shared" | "downloaded"> {
   const blob = await renderSharePlaqueBlob({
     submission,
     appraisal,
     percentileLabel,
     streak,
+    frameStyle,
   });
 
-  const filename = `forger-${submission.artwork.id}-plaque.png`;
+  const filename = `forger-${submission.artwork.id}-${frameStyle}-plaque.png`;
   const file = new File([blob], filename, { type: "image/png" });
 
-  // Use native Web Share API with file when available on mobile
   if (
     typeof navigator !== "undefined" &&
     typeof navigator.canShare === "function" &&
@@ -258,7 +321,7 @@ export async function exportSharePlaque({
       });
       return "shared";
     } catch {
-      // User cancelled share or browser rejected; fall back to direct PNG download
+      // Fall back to direct PNG download
     }
   }
 

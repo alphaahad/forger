@@ -30,3 +30,6 @@ next-env.d.ts
 # raw downloaded source paintings (pixelated PNGs in /public/art/ are tracked)
 /public/art/raw/
 
+
+.vercel
+.env*

@@ -48,8 +48,94 @@ export function bresenhamGridLine(
   return points;
 }
 
+function hexToRgba(hex: string): [number, number, number, number] {
+  const clean = hex.replace("#", "").trim();
+  const full =
+    clean.length === 3
+      ? clean
+          .split("")
+          .map((c) => c + c)
+          .join("")
+      : clean;
+  const num = parseInt(full, 16);
+  if (Number.isNaN(num)) return [0, 0, 0, 255];
+  return [(num >> 16) & 255, (num >> 8) & 255, num & 255, 255];
+}
+
 /**
- * Renders the full stroke history stack onto a 2D canvas context.
+ * Fast iterative 4-way flood fill on a 2D pixel canvas.
+ */
+export function floodFillContext(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  startX: number,
+  startY: number,
+  fillHex: string
+): void {
+  const sx = Math.max(0, Math.min(width - 1, Math.floor(startX)));
+  const sy = Math.max(0, Math.min(height - 1, Math.floor(startY)));
+
+  const imgData = ctx.getImageData(0, 0, width, height);
+  const data = imgData.data;
+  const [fr, fg, fb, fa] = hexToRgba(fillHex);
+
+  const startIdx = (sy * width + sx) * 4;
+  const tr = data[startIdx];
+  const tg = data[startIdx + 1];
+  const tb = data[startIdx + 2];
+  const ta = data[startIdx + 3];
+
+  if (tr === fr && tg === fg && tb === fb && ta === fa) {
+    return;
+  }
+
+  const stack = new Int32Array(width * height);
+  let top = 0;
+  stack[top++] = sy * width + sx;
+
+  const visited = new Uint8Array(width * height);
+  visited[sy * width + sx] = 1;
+
+  while (top > 0) {
+    const pos = stack[--top];
+    const x = pos % width;
+    const y = (pos - x) / width;
+    const idx = pos * 4;
+
+    data[idx] = fr;
+    data[idx + 1] = fg;
+    data[idx + 2] = fb;
+    data[idx + 3] = fa;
+
+    const neighbors = [
+      x > 0 ? pos - 1 : -1,
+      x + 1 < width ? pos + 1 : -1,
+      y > 0 ? pos - width : -1,
+      y + 1 < height ? pos + width : -1,
+    ];
+
+    for (let i = 0; i < 4; i++) {
+      const nPos = neighbors[i];
+      if (nPos < 0 || visited[nPos]) continue;
+      const nIdx = nPos * 4;
+      if (
+        data[nIdx] === tr &&
+        data[nIdx + 1] === tg &&
+        data[nIdx + 2] === tb &&
+        data[nIdx + 3] === ta
+      ) {
+        visited[nPos] = 1;
+        stack[top++] = nPos;
+      }
+    }
+  }
+
+  ctx.putImageData(imgData, 0, 0);
+}
+
+/**
+ * Renders the full action history stack (brush strokes + flood fills) onto a 2D canvas context.
  */
 export function renderStrokesToContext(
   ctx: CanvasRenderingContext2D,
@@ -60,25 +146,33 @@ export function renderStrokesToContext(
   ctx.clearRect(0, 0, width, height);
   ctx.imageSmoothingEnabled = false;
   for (const stroke of strokes) {
-    ctx.fillStyle = stroke.color;
-    for (const block of stroke.blocks) {
-      ctx.fillRect(block.x, block.y, stroke.size, stroke.size);
+    if (stroke.kind === "fill") {
+      floodFillContext(ctx, width, height, stroke.x, stroke.y, stroke.color);
+    } else {
+      ctx.fillStyle = stroke.color;
+      for (const block of stroke.blocks) {
+        ctx.fillRect(block.x, block.y, stroke.size, stroke.size);
+      }
     }
   }
 }
 
 /**
- * Counts unique painted pixel blocks across all strokes (or total painted blocks)
- * to enforce the minimum-effort guardrail.
+ * Counts unique painted pixel blocks across all strokes (plus flood-fill weight).
  */
 export function countPaintedBlocks(strokes: PixelStroke[]): number {
   const uniqueCells = new Set<string>();
+  let fillWeight = 0;
   for (const stroke of strokes) {
-    for (const b of stroke.blocks) {
-      uniqueCells.add(`${b.x},${b.y},${stroke.size}`);
+    if (stroke.kind === "fill") {
+      fillWeight += 24;
+    } else {
+      for (const b of stroke.blocks) {
+        uniqueCells.add(`${b.x},${b.y},${stroke.size}`);
+      }
     }
   }
-  return uniqueCells.size;
+  return uniqueCells.size + fillWeight;
 }
 
 /**
@@ -143,7 +237,6 @@ export async function exportCompositeForgery({
   const mh = Math.round((mask.height / 100) * outH);
 
   // 3. Fill the cutout region with dark raw canvas / subtle checkerboard
-  //    so the hidden original painting never leaks through unpainted areas
   const tile = 8;
   for (let y = 0; y < mh; y += tile) {
     for (let x = 0; x < mw; x += tile) {

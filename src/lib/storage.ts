@@ -1,3 +1,5 @@
+import type { MuseumWallEntry } from "@/types/game";
+
 export const DEMO_VAULT_KEY = "FORGE-8XPM";
 
 const KEYS = {
@@ -8,6 +10,7 @@ const KEYS = {
   activeVaultKey: "forger_active_vault_key_v1",
   mintedVaultKeys: "forger_minted_vault_keys_v1",
   passPlan: "forger_pass_plan_v1",
+  museumWall: "forger_museum_wall_v1",
 } as const;
 
 function isBrowser(): boolean {
@@ -152,4 +155,45 @@ export function restoreVaultKey(input: string): {
   }
 
   return { ok: true, normalizedKey: normalized };
+}
+
+export function getMuseumWall(): MuseumWallEntry[] {
+  if (!isBrowser()) return [];
+  try {
+    const raw = window.localStorage.getItem(KEYS.museumWall);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as MuseumWallEntry[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function saveMuseumWallEntries(entries: MuseumWallEntry[]): MuseumWallEntry[] {
+  const existing = getMuseumWall();
+  // Keep latest 18 forgeries to stay comfortably within localStorage quota
+  const merged = [...entries, ...existing].slice(0, 18);
+  if (isBrowser()) {
+    try {
+      window.localStorage.setItem(KEYS.museumWall, JSON.stringify(merged));
+    } catch {
+      // If quota is tight, trim further and retry
+      try {
+        window.localStorage.setItem(
+          KEYS.museumWall,
+          JSON.stringify(merged.slice(0, 8))
+        );
+      } catch {
+        // Ignore storage overflow
+      }
+    }
+  }
+  return merged;
+}
+
+export function resetDemoStorage(): void {
+  if (!isBrowser()) return;
+  for (const key of Object.values(KEYS)) {
+    window.localStorage.removeItem(key);
+  }
 }

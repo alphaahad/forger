@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { AppraisalResponse, RoundSubmission } from "@/types/game";
 import { getLocalSessionScores } from "@/lib/storage";
+import { soundEngine } from "@/lib/sound";
 import { PixelFrame } from "@/components/ui/PixelFrame";
 
 const STATUS_LINES = [
@@ -71,12 +72,16 @@ export function CuratorScreen({ submissions, onComplete }: CuratorScreenProps) {
   const [statusIndex, setStatusIndex] = useState(0);
   const calledRef = useRef(false);
 
-  // Cycle witty retro inspection lines
+  // Cycle witty retro inspection lines + playful detective suspense motif
   useEffect(() => {
+    soundEngine.startCuratorMotif();
     const timer = window.setInterval(() => {
       setStatusIndex((prev) => (prev + 1) % STATUS_LINES.length);
     }, 850);
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      soundEngine.stopCuratorMotif();
+    };
   }, []);
 
   // Call /api/appraise + enforce minimum 2.2s theatrical hold
@@ -119,18 +124,21 @@ export function CuratorScreen({ submissions, onComplete }: CuratorScreenProps) {
             globalPercentile: 50,
             topPercent: 50,
             percentileLabel: "Top 50% of today's forgers",
-            provider: "fallback",
+            source: "fallback",
             latencyMs: 0,
             estimatedCostUsd: Number((submissions.length * 0.002).toFixed(4)),
             rounds: submissions.map((s) => ({
               artworkId: s.artwork.id,
               title: s.artwork.title,
-              valuationUsd: s.isBlank ? 0 : 12500,
+              valuationUsd: s.isBlank ? 0 : 185,
               criticRoast: s.isBlank
                 ? "Invisible ink? Bold fraud. Zero dollars."
                 : "Intriguing forgery—pending senior critic review.",
               personaName: "Chief Curator",
               personaStamp: s.isBlank ? "PHANTOM BRUSH" : "BOLD FORGER",
+              proportionScore: s.isBlank ? 0 : 42,
+              colorMatchScore: s.isBlank ? 0 : 48,
+              chaosScore: s.isBlank ? 100 : 74,
               isGraffiti: false,
               isNsfw: false,
               confiscated: false,

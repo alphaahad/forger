@@ -1,7 +1,9 @@
 /**
- * Cold-Start Percentile Engine
- * Seeded 200-score realistic log-normal bell curve ($20 to $4,500,000)
- * merged with local session scores to compute accurate globalPercentile.
+ * Cold-Start Percentile Engine (Recalibrated Harsher Curve)
+ * Seeded 200-score realistic distribution:
+ * - Median ~$180
+ * - Top 10% ~$15,000+
+ * - Top 1% ~$150,000+
  */
 
 function mulberry32(seed: number) {
@@ -16,21 +18,33 @@ function mulberry32(seed: number) {
 }
 
 function generateSeededBellCurve(count = 200): number[] {
-  const rng = mulberry32(20261219);
+  const rng = mulberry32(20261220);
   const scores: number[] = [];
 
-  // Log-normal parameters: median around ~$45,000, spanning $20 to $4,500,000
-  const mu = Math.log(48_000);
-  const sigma = 1.65;
-
   for (let i = 0; i < count; i++) {
-    // Box-Muller transform for normal variate
-    const u1 = Math.max(1e-6, rng());
-    const u2 = rng();
-    const z = Math.sqrt(-2 * Math.log(u1)) * Math.cos(2 * Math.PI * u2);
-    const raw = Math.exp(mu + sigma * z);
-    const clamped = Math.max(20, Math.min(4_500_000, Math.round(raw)));
-    scores.push(clamped);
+    const p = (i + 0.5) / count;
+    const jitter = 0.85 + rng() * 0.3;
+
+    let val: number;
+    if (p < 0.70) {
+      // Bottom 70%: rough/chaotic finger drawings ($12 - $480, median ~$180)
+      const t = p / 0.7;
+      val = (12 + Math.pow(t, 1.35) * 468) * jitter;
+    } else if (p < 0.90) {
+      // 70% - 90%: decent recognizable attempts ($500 - $15,000)
+      const t = (p - 0.7) / 0.2;
+      val = (500 + Math.pow(t, 2.0) * 14_500) * jitter;
+    } else if (p < 0.99) {
+      // Top 10% - Top 1%: $15,000 - $150,000
+      const t = (p - 0.9) / 0.09;
+      val = (15_000 + Math.pow(t, 1.8) * 135_000) * jitter;
+    } else {
+      // Top 1%: $150,000 - $450,000+
+      const t = (p - 0.99) / 0.01;
+      val = (150_000 + t * 300_000) * jitter;
+    }
+
+    scores.push(Math.max(12, Math.round(val)));
   }
 
   scores.sort((a, b) => a - b);

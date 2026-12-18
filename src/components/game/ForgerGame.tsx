@@ -1,27 +1,33 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { DAILY_ARTWORKS, type Artwork } from "@/data/artworks";
 import {
   getPeekDurationSec,
   type AppraisalResponse,
   type GameMode,
   type GamePhase,
+  type MuseumWallEntry,
+  type PaywallTrigger,
   type PeekTelemetry,
   type RoundSubmission,
 } from "@/types/game";
 import {
   appendLocalSessionScore,
   getActiveVaultKey,
+  getMuseumWall,
   getStoredStreak,
   isPassUnlocked,
   recordDailyHeistStreak,
+  resetDemoStorage,
+  saveMuseumWallEntries,
 } from "@/lib/storage";
 import {
   createTelemetryEvent,
   type TelemetryEvent,
   type TelemetryEventName,
 } from "@/lib/telemetry";
+import { soundEngine } from "@/lib/sound";
 import { MuseumShell } from "@/components/shell/MuseumShell";
 import { TelemetryDrawer } from "@/components/shell/TelemetryDrawer";
 import {
@@ -35,12 +41,23 @@ import {
 } from "@/components/screens/DrawScreen";
 import { CuratorScreen } from "@/components/screens/CuratorScreen";
 import { VerdictScreen } from "@/components/screens/VerdictScreen";
-import { PaywallModal, type PlanId, type PppRegion } from "@/components/modals/PaywallModal";
+import {
+  PaywallModal,
+  type PlanId,
+  type PppRegion,
+} from "@/components/modals/PaywallModal";
 import { RestorePassModal } from "@/components/modals/RestorePassModal";
 import { ArchiveGalleryModal } from "@/components/modals/ArchiveGalleryModal";
 import { CustomChallengeModal } from "@/components/modals/CustomChallengeModal";
+import { MuseumWallModal } from "@/components/modals/MuseumWallModal";
 
-type ActiveModal = "none" | "paywall" | "restore" | "archive" | "customChallenge";
+type ActiveModal =
+  | "none"
+  | "paywall"
+  | "restore"
+  | "archive"
+  | "customChallenge"
+  | "museumWall";
 
 interface ForgerGameProps {
   challenge?: ChallengeParams;
@@ -59,8 +76,17 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
   const [streak, setStreak] = useState<number>(0);
   const [passUnlocked, setPassUnlocked] = useState<boolean>(false);
   const [activeVaultKey, setActiveVaultKey] = useState<string | null>(null);
+  const [museumWall, setMuseumWall] = useState<MuseumWallEntry[]>([]);
+  const [isMuted, setIsMuted] = useState<boolean>(false);
+
   const [activeModal, setActiveModal] = useState<ActiveModal>("none");
+  const [paywallContext, setPaywallContext] = useState<{
+    trigger: PaywallTrigger;
+    headline?: string;
+  }>({ trigger: "archive" });
+
   const [toast, setToast] = useState<string | null>(null);
+  const toastTimerRef = useRef<number | null>(null);
   const [telemetryEvents, setTelemetryEvents] = useState<TelemetryEvent[]>([]);
 
   // Hydrate persistent client state on mount
@@ -68,14 +94,19 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
     setStreak(getStoredStreak());
     setPassUnlocked(isPassUnlocked());
     setActiveVaultKey(getActiveVaultKey());
+    setMuseumWall(getMuseumWall());
   }, []);
 
-  // Auto-dismiss toasts after 4.5s
-  useEffect(() => {
-    if (!toast) return;
-    const t = window.setTimeout(() => setToast(null), 4500);
-    return () => window.clearTimeout(t);
-  }, [toast]);
+  const showToast = useCallback((message: string, durationMs = 4000) => {
+    setToast(message);
+    if (toastTimerRef.current !== null) {
+      window.clearTimeout(toastTimerRef.current);
+    }
+    toastTimerRef.current = window.setTimeout(() => {
+      setToast(null);
+      toastTimerRef.current = null;
+    }, durationMs);
+  }, []);
 
   const logEvent = useCallback(
     (
@@ -89,10 +120,16 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
     []
   );
 
+  const handleToggleMute = useCallback(() => {
+    const next = soundEngine.toggleMute();
+    setIsMuted(next);
+  }, []);
+
   const currentArtwork = queue[roundIndex] ?? DAILY_ARTWORKS[0];
   const peekAllocatedSec = getPeekDurationSec(mode, roundIndex);
 
   const startDailyHeist = useCallback(() => {
+    soundEngine.unlock();
     setActiveModal("none");
     setMode("daily");
     setQueue(DAILY_ARTWORKS);
@@ -108,18 +145,19 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
     });
   }, [logEvent]);
 
-  const startArchiveRound = useCallback(
-    (artwork: Artwork) => {
+  const startSingleArtwork = useCallback(
+    (artwork: Artwork, singleMode: "archive" | "rematch") => {
+      soundEngine.unlock();
       setActiveModal("none");
-      setMode("archive");
+      setMode(singleMode);
       setQueue([artwork]);
       setRoundIndex(0);
       setSubmissions([]);
       setCurrentPeekTelemetry(null);
       setAppraisal(null);
-      setPhase("memorize");
+      setPhase(singleMode === "rematch" ? "draw" : "memorize");
       logEvent("heist_started", {
-        mode: "archive",
+        mode: singleMode,
         rounds: 1,
         artworks: [artwork.id],
       });
@@ -147,7 +185,7 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
       const fallbackTelemetry: PeekTelemetry = currentPeekTelemetry ?? {
         peekAllocatedSec,
         peekActualMs: peekAllocatedSec * 1000,
-        peekSkipped: false,
+        peekSkipped: mode === "rematch",
       };
 
       const roundSubmission: RoundSubmission = {
@@ -190,6 +228,7 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
       currentArtwork,
       currentPeekTelemetry,
       logEvent,
+      mode,
       peekAllocatedSec,
       queue.length,
       roundIndex,
@@ -204,10 +243,27 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
       const nextStreak = recordDailyHeistStreak();
       setStreak(nextStreak);
 
+      // Persist completed forgeries to Personal Museum Wall
+      const newWallEntries: MuseumWallEntry[] = submissions.map((sub, idx) => {
+        const r = res.rounds[idx];
+        return {
+          id: `${Date.now()}-${sub.artwork.id}-${idx}`,
+          artworkId: sub.artwork.id,
+          title: sub.artwork.shortTitle,
+          valuationUsd: r?.valuationUsd ?? 0,
+          personaStamp: r?.personaStamp ?? "FORGED",
+          criticRoast: r?.criticRoast ?? "",
+          compositeDataUrl: sub.compositeDataUrl,
+          confiscated: Boolean(r?.confiscated),
+          createdAt: new Date().toISOString(),
+        };
+      });
+      setMuseumWall(saveMuseumWallEntries(newWallEntries));
+
       logEvent(
         "appraisal_completed",
         {
-          provider: res.provider,
+          source: res.source,
           totalValuationUsd: res.totalValuationUsd,
           globalPercentile: res.globalPercentile,
           roundsCount: res.rounds.length,
@@ -218,7 +274,6 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
         }
       );
 
-      // Log guardrail_triggered if any round hit blank, graffiti, or NSFW confiscation
       for (const r of res.rounds) {
         if (r.isBlank || r.isGraffiti || r.isNsfw || r.confiscated) {
           logEvent("guardrail_triggered", {
@@ -235,30 +290,23 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
 
       setPhase("results");
     },
-    [logEvent]
+    [logEvent, submissions]
   );
 
   const openPaywall = useCallback(
-    (source: string) => {
+    (trigger: PaywallTrigger, headline?: string) => {
+      setPaywallContext({ trigger, headline });
       setActiveModal("paywall");
-      logEvent("paywall_viewed", { source });
+      logEvent("paywall_viewed", { trigger });
     },
     [logEvent]
   );
 
-  const handleOpenArchiveOrPaywall = useCallback(() => {
-    if (passUnlocked) {
-      setActiveModal("archive");
-    } else {
-      openPaywall("verdict_archive_cta");
-    }
-  }, [openPaywall, passUnlocked]);
-
-  const handleOpenCustomChallengeOrPaywall = useCallback(() => {
+  const handleOpenCustomChallenge = useCallback(() => {
     if (passUnlocked) {
       setActiveModal("customChallenge");
     } else {
-      openPaywall("verdict_custom_challenge_cta");
+      openPaywall("challenge", "UNLOCK CUSTOM 1v1 FRIEND CHALLENGES");
     }
   }, [openPaywall, passUnlocked]);
 
@@ -268,11 +316,13 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
       region,
       priceLabel,
       vaultKey,
+      trigger,
     }: {
       planId: PlanId;
       region: PppRegion;
       priceLabel: string;
       vaultKey: string;
+      trigger: PaywallTrigger;
     }) => {
       setPassUnlocked(true);
       setActiveVaultKey(vaultKey);
@@ -281,10 +331,11 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
         region,
         priceLabel,
         vaultKey,
+        trigger,
       });
-      setToast(`Vault unlocked! Key ${vaultKey} saved to this device.`);
+      showToast(`Vault unlocked! Key ${vaultKey} saved to this device.`);
     },
-    [logEvent]
+    [logEvent, showToast]
   );
 
   const handleVaultKeyRestored = useCallback(
@@ -293,28 +344,48 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
       setActiveVaultKey(vaultKey);
       setActiveModal("none");
       logEvent("vault_key_restored", { vaultKey });
-      setToast(`Pass restored with ${vaultKey}! Archive unlocked.`);
+      showToast(`Pass restored with ${vaultKey}! All Pro tools unlocked.`);
     },
-    [logEvent]
+    [logEvent, showToast]
   );
 
+  const handleResetDemo = useCallback(() => {
+    soundEngine.stopDrawLoop();
+    soundEngine.stopCuratorMotif();
+    resetDemoStorage();
+    setStreak(0);
+    setPassUnlocked(false);
+    setActiveVaultKey(null);
+    setMuseumWall([]);
+    setActiveModal("none");
+    setSubmissions([]);
+    setAppraisal(null);
+    setTelemetryEvents([]);
+    setPhase("splash");
+    showToast("Demo reset! Streak, Pass, and Museum Wall cleared.", 2500);
+  }, [showToast]);
+
   const handlePlayAgain = useCallback(() => {
-    if (mode === "archive" && queue[0]) {
-      startArchiveRound(queue[0]);
+    if ((mode === "archive" || mode === "rematch") && queue[0]) {
+      startSingleArtwork(queue[0], "archive");
     } else {
       startDailyHeist();
     }
-  }, [mode, queue, startArchiveRound, startDailyHeist]);
+  }, [mode, queue, startDailyHeist, startSingleArtwork]);
 
   return (
     <MuseumShell
       streak={streak}
+      isMuted={isMuted}
+      onToggleMute={handleToggleMute}
       externalToast={toast}
       onDismissExternalToast={() => setToast(null)}
       telemetrySlot={
         <TelemetryDrawer
           events={telemetryEvents}
+          appraisalSource={appraisal?.source ?? null}
           onClear={() => setTelemetryEvents([])}
+          onResetDemo={handleResetDemo}
         />
       }
     >
@@ -324,9 +395,10 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
           passUnlocked={passUnlocked}
           activeVaultKey={activeVaultKey}
           onStartDaily={startDailyHeist}
-          onStartArchive={startArchiveRound}
+          onStartArchive={(art) => startSingleArtwork(art, "archive")}
           onOpenArchive={() => setActiveModal("archive")}
           onRestorePass={() => setActiveModal("restore")}
+          onResetDemo={handleResetDemo}
         />
       )}
 
@@ -344,11 +416,13 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
 
       {phase === "draw" && (
         <DrawScreen
-          key={`draw-${currentArtwork.id}-${roundIndex}`}
+          key={`draw-${currentArtwork.id}-${roundIndex}-${mode}`}
           artwork={currentArtwork}
           mode={mode}
           roundIndex={roundIndex}
           totalRounds={queue.length}
+          passUnlocked={passUnlocked}
+          onNotify={showToast}
           onSubmit={handleDrawSubmit}
         />
       )}
@@ -366,11 +440,13 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
           appraisal={appraisal}
           streak={streak}
           passUnlocked={passUnlocked}
-          onNotify={setToast}
-          onSharePlaqueExported={(artworkId, method) =>
+          museumWallCount={museumWall.length}
+          onNotify={showToast}
+          onSharePlaqueExported={(artworkId, method, frameStyle) =>
             logEvent("share_plaque_exported", {
               artworkId,
               method,
+              frameStyle,
               resolution: "1080x1920",
             })
           }
@@ -381,22 +457,28 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
               source: "verdict_quick_challenge",
             })
           }
-          onOpenArchiveOrPaywall={handleOpenArchiveOrPaywall}
-          onOpenCustomChallengeOrPaywall={handleOpenCustomChallengeOrPaywall}
+          onOpenPaywall={openPaywall}
+          onRedeemPiece={(art) => startSingleArtwork(art, "rematch")}
+          onStartArchiveArtwork={(art) => startSingleArtwork(art, "archive")}
+          onOpenMuseumWall={() => setActiveModal("museumWall")}
+          onOpenCustomChallenge={handleOpenCustomChallenge}
           onPlayAgain={handlePlayAgain}
           onBackToLobby={() => setPhase("splash")}
+          onResetDemo={handleResetDemo}
         />
       )}
 
       {/* Modals */}
       {activeModal === "paywall" && (
         <PaywallModal
+          trigger={paywallContext.trigger}
+          headline={paywallContext.headline}
           onClose={() => setActiveModal("none")}
           onRegionToggle={(region) =>
             logEvent("ppp_region_toggled", { region })
           }
           onCheckoutComplete={handleCheckoutComplete}
-          onNotify={setToast}
+          onNotify={showToast}
         />
       )}
 
@@ -410,7 +492,7 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
       {activeModal === "archive" && (
         <ArchiveGalleryModal
           onClose={() => setActiveModal("none")}
-          onSelectArtwork={startArchiveRound}
+          onSelectArtwork={(art) => startSingleArtwork(art, "archive")}
         />
       )}
 
@@ -425,8 +507,15 @@ export function ForgerGame({ challenge }: ForgerGameProps) {
               challengerName: name,
               source: "custom_challenge_builder",
             });
-            setToast("Custom 1v1 Challenge link copied!");
+            showToast("Custom 1v1 Challenge link copied!");
           }}
+        />
+      )}
+
+      {activeModal === "museumWall" && (
+        <MuseumWallModal
+          entries={museumWall}
+          onClose={() => setActiveModal("none")}
         />
       )}
     </MuseumShell>

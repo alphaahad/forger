@@ -4,9 +4,10 @@
   --color-gallery: #14110f;
   --color-velvet: #1e1915;
   --color-velvet-deep: #171310;
-  --color-gold: #d4af37;
-  --color-gold-bright: #f0cf65;
-  --color-gold-dim: #8f721e;
+  --color-velvet-crimson: #7d1927;
+  --color-gold: #e6b835;
+  --color-gold-bright: #f5c542;
+  --color-gold-dim: #9c7316;
   --color-cream: #f4ebd9;
   --color-cream-dim: #d8ccb4;
   --color-crimson: #c93b3b;
@@ -20,7 +21,9 @@
 :root {
   --bg-gallery: #14110f;
   --bg-velvet: #1e1915;
-  --accent-gold: #d4af37;
+  --accent-gold: #f5c542;
+  --accent-gold-shadow: #9c7316;
+  --accent-crimson-velvet: #7d1927;
   --surface-cream: #f4ebd9;
   --alert-crimson: #c93b3b;
 }
@@ -38,53 +41,81 @@ body {
   -moz-osx-font-smoothing: grayscale;
 }
 
-/* Crisp nearest-neighbor rendering for 16-bit sprites & paintings */
+/* Prevent iOS Safari Copy / Look Up callout across the game shell */
+.forger-shell {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.forger-shell input,
+.forger-shell textarea {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
+}
+
+/* Crisp nearest-neighbor rendering + slight vibrant pop for 16-bit paintings */
 .pixelated {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
 }
 
-/* Subtle gallery wallpaper dither texture */
+.pixel-art-pop {
+  image-rendering: pixelated;
+  image-rendering: crisp-edges;
+  filter: contrast(1.07) saturate(1.15);
+}
+
+/* Layered 16-bit Grand Gallery backdrop with warm overhead spotlight & velvet crimson depth */
 .gallery-backdrop {
-  background-color: #14110f;
+  background-color: #14100e;
   background-image:
-    radial-gradient(circle at 50% 15%, rgba(212, 175, 55, 0.08), transparent 55%),
+    radial-gradient(ellipse 68% 45% at 50% 0%, rgba(245, 197, 66, 0.2), transparent 65%),
+    radial-gradient(ellipse 90% 60% at 50% 100%, rgba(125, 25, 39, 0.28), transparent 70%),
     repeating-linear-gradient(
       90deg,
-      rgba(255, 245, 220, 0.015) 0px,
-      rgba(255, 245, 220, 0.015) 2px,
-      transparent 2px,
-      transparent 16px
+      rgba(125, 25, 39, 0.08) 0px,
+      rgba(125, 25, 39, 0.08) 6px,
+      transparent 6px,
+      transparent 22px
     );
 }
 
-/* 16-bit stepped pixel border system (3px stepped corners, zero blur) */
+/* Warm museum overhead spotlight behind the framed artwork */
+.museum-spotlight {
+  background-image:
+    radial-gradient(circle at 50% 24%, rgba(245, 197, 66, 0.16), transparent 62%),
+    linear-gradient(180deg, rgba(125, 25, 39, 0.14) 0%, rgba(20, 17, 15, 0) 45%);
+}
+
+/* 16-bit beveled antique-gold pixel border system (zero blur) */
 .pixel-box {
   position: relative;
   border: 0;
   box-shadow:
-    0 -3px 0 0 var(--px-border, #d4af37),
-    0 3px 0 0 var(--px-border, #d4af37),
-    -3px 0 0 0 var(--px-border, #d4af37),
-    3px 0 0 0 var(--px-border, #d4af37),
-    0 6px 0 0 var(--px-drop, rgba(0, 0, 0, 0.55)),
-    inset 0 3px 0 0 var(--px-hi, rgba(255, 255, 255, 0.12)),
-    inset 0 -3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.35));
+    0 -3px 0 0 var(--px-border, #f5c542),
+    0 3px 0 0 var(--px-border-lo, #9c7316),
+    -3px 0 0 0 var(--px-border, #f5c542),
+    3px 0 0 0 var(--px-border-lo, #9c7316),
+    0 6px 0 0 var(--px-drop, rgba(0, 0, 0, 0.6)),
+    inset 0 3px 0 0 var(--px-hi, rgba(255, 240, 190, 0.18)),
+    inset 0 -3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.45));
 }
 
 .pixel-box-sm {
   position: relative;
   border: 0;
   box-shadow:
-    0 -2px 0 0 var(--px-border, #d4af37),
-    0 2px 0 0 var(--px-border, #d4af37),
-    -2px 0 0 0 var(--px-border, #d4af37),
-    2px 0 0 0 var(--px-border, #d4af37),
-    inset 0 2px 0 0 var(--px-hi, rgba(255, 255, 255, 0.14)),
-    inset 0 -2px 0 0 var(--px-lo, rgba(0, 0, 0, 0.3));
+    0 -2px 0 0 var(--px-border, #f5c542),
+    0 2px 0 0 var(--px-border-lo, #9c7316),
+    -2px 0 0 0 var(--px-border, #f5c542),
+    2px 0 0 0 var(--px-border-lo, #9c7316),
+    inset 0 2px 0 0 var(--px-hi, rgba(255, 240, 190, 0.16)),
+    inset 0 -2px 0 0 var(--px-lo, rgba(0, 0, 0, 0.35));
 }
 
-/* Tactile 16-bit button press states */
+/* 3D Tactile 16-bit button press states */
 .pixel-btn {
   position: relative;
   border: 0;
@@ -93,28 +124,28 @@ body {
   -webkit-tap-highlight-color: transparent;
   transition: transform 60ms steps(2), filter 80ms linear, box-shadow 60ms steps(2);
   box-shadow:
-    0 -3px 0 0 var(--px-border, #d4af37),
-    0 3px 0 0 var(--px-border, #d4af37),
-    -3px 0 0 0 var(--px-border, #d4af37),
-    3px 0 0 0 var(--px-border, #d4af37),
+    0 -3px 0 0 var(--px-border, #f5c542),
+    0 3px 0 0 var(--px-border-lo, #9c7316),
+    -3px 0 0 0 var(--px-border, #f5c542),
+    3px 0 0 0 var(--px-border-lo, #9c7316),
     0 6px 0 0 var(--px-depth, #5c4610),
-    inset 0 3px 0 0 var(--px-hi, rgba(255, 255, 255, 0.28)),
-    inset 0 -3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.25));
+    inset 0 3px 0 0 var(--px-hi, rgba(255, 255, 255, 0.32)),
+    inset 0 -3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.28));
 }
 
 .pixel-btn:hover:not(:disabled) {
-  filter: brightness(1.07);
+  filter: brightness(1.08);
 }
 
 .pixel-btn:active:not(:disabled) {
-  transform: translateY(3px);
+  transform: translateY(4px);
   box-shadow:
-    0 -3px 0 0 var(--px-border, #d4af37),
-    0 3px 0 0 var(--px-border, #d4af37),
-    -3px 0 0 0 var(--px-border, #d4af37),
-    3px 0 0 0 var(--px-border, #d4af37),
+    0 -3px 0 0 var(--px-border, #f5c542),
+    0 3px 0 0 var(--px-border-lo, #9c7316),
+    -3px 0 0 0 var(--px-border, #f5c542),
+    3px 0 0 0 var(--px-border-lo, #9c7316),
     0 2px 0 0 var(--px-depth, #5c4610),
-    inset 0 3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.25)),
+    inset 0 3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.3)),
     inset 0 -2px 0 0 var(--px-hi, rgba(255, 255, 255, 0.15));
 }
 
@@ -124,22 +155,22 @@ body {
 }
 
 .pixel-btn:disabled {
-  opacity: 0.5;
+  opacity: 0.48;
   cursor: not-allowed;
 }
 
 /* ==========================================
-   PHASE 2: 16-BIT GAMEPLAY ANIMATIONS
+   GAMEPLAY & TACTILE JUICE ANIMATIONS
    ========================================== */
 
 /* Subtle dark pixel checkerboard inside the cutout mask */
 .cutout-checkerboard {
   background-color: #1b1613;
   background-image:
-    linear-gradient(45deg, #26201b 25%, transparent 25%),
-    linear-gradient(-45deg, #26201b 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #26201b 75%),
-    linear-gradient(-45deg, transparent 75%, #26201b 75%);
+    linear-gradient(45deg, #27201b 25%, transparent 25%),
+    linear-gradient(-45deg, #27201b 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #27201b 75%),
+    linear-gradient(-45deg, transparent 75%, #27201b 75%);
   background-size: 12px 12px;
   background-position: 0 0, 0 6px, 6px -6px, -6px 0;
 }
@@ -149,21 +180,21 @@ body {
   0%, 100% {
     box-shadow:
       0 0 0 2px #14110f,
-      0 0 0 4px #d4af37,
-      inset 0 0 0 2px rgba(212, 175, 55, 0.35);
-    background-color: rgba(212, 175, 55, 0.08);
+      0 0 0 4px #f5c542,
+      inset 0 0 0 2px rgba(245, 197, 66, 0.35);
+    background-color: rgba(245, 197, 66, 0.08);
   }
   50% {
     box-shadow:
       0 0 0 2px #14110f,
-      0 0 0 5px #f0cf65,
-      inset 0 0 0 3px rgba(240, 207, 101, 0.55);
-    background-color: rgba(240, 207, 101, 0.22);
+      0 0 0 5px #fff0a8,
+      inset 0 0 0 3px rgba(245, 197, 66, 0.55);
+    background-color: rgba(245, 197, 66, 0.24);
   }
 }
 
 .mask-pulse-gold {
-  animation: pulseGoldZone 0.9s steps(3) infinite;
+  animation: pulseGoldZone 0.85s steps(3) infinite;
 }
 
 /* Stepped pixel velvet curtain snapping shut over the cutout mask */
@@ -213,3 +244,65 @@ body {
   animation: curatorBob 0.55s steps(2) infinite;
 }
 
+/* Pulsing crimson vignette for final 7 seconds of drawing */
+@keyframes urgentVignettePulse {
+  0%, 100% {
+    box-shadow: inset 0 0 28px 6px rgba(201, 59, 59, 0.35);
+  }
+  50% {
+    box-shadow: inset 0 0 54px 16px rgba(201, 59, 59, 0.72);
+  }
+}
+
+.urgent-vignette {
+  animation: urgentVignettePulse 0.65s ease-in-out infinite;
+}
+
+/* Punchy Stamp-Slam animation on Verdict Valuation & Persona Stamp */
+@keyframes stampSlam {
+  0% {
+    transform: scale(2.15) rotate(-6deg);
+    opacity: 0;
+  }
+  65% {
+    transform: scale(0.92) rotate(1deg);
+    opacity: 1;
+  }
+  100% {
+    transform: scale(1) rotate(0deg);
+    opacity: 1;
+  }
+}
+
+.stamp-slam {
+  animation: stampSlam 260ms cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+/* Subtle 150ms screen shake on stamp impact */
+@keyframes screenShake {
+  0% { transform: translate(0, 0); }
+  25% { transform: translate(-3px, 2px); }
+  50% { transform: translate(3px, -2px); }
+  75% { transform: translate(-2px, -1px); }
+  100% { transform: translate(0, 0); }
+}
+
+.screen-shake {
+  animation: screenShake 150ms steps(4) 1;
+}
+
+/* Floating 16-bit gold sparkles for $10K+ valuations */
+@keyframes goldSparkle {
+  0%, 100% {
+    transform: translateY(0) scale(0.7);
+    opacity: 0.35;
+  }
+  50% {
+    transform: translateY(-6px) scale(1.25);
+    opacity: 1;
+  }
+}
+
+.gold-sparkle {
+  animation: goldSparkle 1.2s steps(3) infinite;
+}

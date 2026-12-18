@@ -12,22 +12,25 @@ import type { Artwork } from "@/data/artworks";
 import {
   BRUSH_PIXEL_SIZES,
   type BrushSizeKey,
+  type DrawTool,
   type GameMode,
+  type PixelBrushStroke,
   type PixelStroke,
 } from "@/types/game";
 import {
   bresenhamGridLine,
   countPaintedBlocks,
   exportCompositeForgery,
+  floodFillContext,
   renderStrokesToContext,
   snapToGrid,
 } from "@/lib/canvas";
+import { soundEngine } from "@/lib/sound";
 import { PixelFrame } from "@/components/ui/PixelFrame";
 import { PixelButton } from "@/components/ui/PixelButton";
 
 const DRAW_DURATION_MS = 30_000;
 const MIN_STROKES = 3;
-const MIN_BLOCKS = 15;
 
 export interface DrawSubmitResult {
   strokeCount: number;
@@ -43,6 +46,8 @@ interface DrawScreenProps {
   mode: GameMode;
   roundIndex: number;
   totalRounds: number;
+  passUnlocked: boolean;
+  onNotify: (message: string, durationMs?: number) => void;
   onSubmit: (result: DrawSubmitResult) => void;
 }
 
@@ -58,9 +63,12 @@ export function DrawScreen({
   mode,
   roundIndex,
   totalRounds,
+  passUnlocked,
+  onNotify,
   onSubmit,
 }: DrawScreenProps) {
-  const [selectedColor, setSelectedColor] = useState<string>(artwork.palette[0]);
+  const [selectedColor, setSelectedColor] = useState<string>(artwork.palette[2]);
+  const [tool, setTool] = useState<DrawTool>("brush");
   const [brushKey, setBrushKey] = useState<BrushSizeKey>("M");
   const [strokes, setStrokes] = useState<PixelStroke[]>([]);
   const [remainingMs, setRemainingMs] = useState<number>(DRAW_DURATION_MS);
@@ -68,13 +76,13 @@ export function DrawScreen({
 
   // Logical canvas resolution matched cleanly to 512px export scale
   const [canvasDims, setCanvasDims] = useState<{ w: number; h: number }>({
-    w: Math.max(96, Math.round(512 * (artwork.mask.width / 100))),
-    h: Math.max(96, Math.round(512 * 1.2 * (artwork.mask.height / 100))),
+    w: Math.max(88, Math.round(512 * (artwork.mask.width / 100))),
+    h: Math.max(88, Math.round(512 * 1.2 * (artwork.mask.height / 100))),
   });
 
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const strokesRef = useRef<PixelStroke[]>([]);
-  const activeStrokeRef = useRef<PixelStroke | null>(null);
+  const activeStrokeRef = useRef<PixelBrushStroke | null>(null);
   const activeBlockSetRef = useRef<Set<string>>(new Set());
   const lastPointRef = useRef<{ x: number; y: number } | null>(null);
   const isDrawingRef = useRef<boolean>(false);
@@ -83,14 +91,25 @@ export function DrawScreen({
 
   const brushSize = BRUSH_PIXEL_SIZES[brushKey];
 
+  // Auto-zoom transform centered on the cutout mask (~62% frame width, ~38% surrounding context)
+  const zoomTransform = useMemo(() => {
+    const cx = artwork.mask.x + artwork.mask.width / 2;
+    const cy = artwork.mask.y + artwork.mask.height / 2;
+    const zoom = Math.min(2.65, Math.max(1.35, 62 / artwork.mask.width));
+    return `scale(${zoom.toFixed(3)}) translate(${(50 - cx).toFixed(2)}%, ${(
+      50 - cy
+    ).toFixed(2)}%)`;
+  }, [artwork.mask]);
+
   // Keep strokesRef synchronized for timer auto-submit
   useEffect(() => {
     strokesRef.current = strokes;
   }, [strokes]);
 
-  // Reset state whenever artwork changes
+  // Reset state & start Kahoot-style escalating heist music whenever artwork changes
   useEffect(() => {
-    setSelectedColor(artwork.palette[0]);
+    setSelectedColor(artwork.palette[2] ?? artwork.palette[0]);
+    setTool("brush");
     setBrushKey("M");
     setStrokes([]);
     strokesRef.current = [];
@@ -100,6 +119,11 @@ export function DrawScreen({
     setIsSubmitting(false);
     setRemainingMs(DRAW_DURATION_MS);
     startedAtRef.current = performance.now();
+
+    soundEngine.startDrawLoop();
+    return () => {
+      soundEngine.stopDrawLoop();
+    };
   }, [artwork]);
 
   // Re-render canvas whenever strokes or canvas dimensions change
@@ -111,10 +135,9 @@ export function DrawScreen({
     renderStrokesToContext(ctx, strokes, canvasDims.w, canvasDims.h);
   }, [strokes, canvasDims]);
 
-  const paintedBlocks = useMemo(() => countPaintedBlocks(strokes), [strokes]);
   const strokeCount = strokes.length;
-  const canManualSubmit =
-    !isSubmitting && (strokeCount >= MIN_STROKES || paintedBlocks >= MIN_BLOCKS);
+  // Strictly enforce strokeCount >= 3 to match "Paint 3 more strokes to submit"
+  const canManualSubmit = !isSubmitting && strokeCount >= MIN_STROKES;
 
   const handleImageLoad = (e: React.SyntheticEvent<HTMLImageElement>) => {
     const img = e.currentTarget;
@@ -133,8 +156,10 @@ export function DrawScreen({
     submittedRef.current = true;
     setIsSubmitting(true);
 
-    // Commit any in-progress stroke if the timer expired mid-drag
-    const finalStrokes = activeStrokeRef.current
+    soundEngine.stopDrawLoop();
+    soundEngine.playGavelSlam();
+
+    const finalStrokes: PixelStroke[] = activeStrokeRef.current
       ? [...strokesRef.current, activeStrokeRef.current]
       : strokesRef.current;
     activeStrokeRef.current = null;
@@ -188,7 +213,7 @@ export function DrawScreen({
     }
   }, [artwork.imagePath, artwork.mask, onSubmit]);
 
-  // 30-second countdown timer
+  // 30-second countdown timer + dynamic Kahoot tempo updates
   useEffect(() => {
     startedAtRef.current = performance.now();
     const interval = window.setInterval(() => {
@@ -196,6 +221,7 @@ export function DrawScreen({
       const elapsed = performance.now() - startedAtRef.current;
       const left = Math.max(0, DRAW_DURATION_MS - elapsed);
       setRemainingMs(left);
+      soundEngine.updateDrawTempo(Math.ceil(left / 1000));
       if (left <= 0) {
         void finalizeSubmission();
       }
@@ -246,10 +272,29 @@ export function DrawScreen({
   const handlePointerDown = (e: ReactPointerEvent<HTMLCanvasElement>) => {
     if (submittedRef.current || isSubmitting) return;
     e.preventDefault();
-    e.currentTarget.setPointerCapture(e.pointerId);
 
     const pt = getCanvasPoint(e);
     if (!pt) return;
+
+    // Paint Bucket Flood Fill tool
+    if (tool === "fill") {
+      const canvas = canvasRef.current;
+      if (!canvas) return;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return;
+
+      const fx = Math.floor(pt.x);
+      const fy = Math.floor(pt.y);
+      floodFillContext(ctx, canvas.width, canvas.height, fx, fy, selectedColor);
+      soundEngine.playFillSplash();
+      setStrokes((prev) => [
+        ...prev,
+        { kind: "fill", color: selectedColor, x: fx, y: fy },
+      ]);
+      return;
+    }
+
+    e.currentTarget.setPointerCapture(e.pointerId);
 
     const snappedX = snapToGrid(pt.x, brushSize);
     const snappedY = snapToGrid(pt.y, brushSize);
@@ -258,16 +303,25 @@ export function DrawScreen({
     lastPointRef.current = { x: snappedX, y: snappedY };
     activeBlockSetRef.current = new Set<string>();
     activeStrokeRef.current = {
+      kind: "brush",
       color: selectedColor,
       size: brushSize,
       blocks: [],
     };
 
     paintBlocks([{ x: snappedX, y: snappedY }], selectedColor, brushSize);
+    soundEngine.playStrokePop();
   };
 
   const handlePointerMove = (e: ReactPointerEvent<HTMLCanvasElement>) => {
-    if (!isDrawingRef.current || submittedRef.current || isSubmitting) return;
+    if (
+      tool !== "brush" ||
+      !isDrawingRef.current ||
+      submittedRef.current ||
+      isSubmitting
+    ) {
+      return;
+    }
     e.preventDefault();
 
     const pt = getCanvasPoint(e);
@@ -285,6 +339,7 @@ export function DrawScreen({
     );
 
     paintBlocks(linePoints, selectedColor, brushSize);
+    soundEngine.playStrokePop();
     lastPointRef.current = { x: snappedX, y: snappedY };
   };
 
@@ -303,11 +358,13 @@ export function DrawScreen({
 
   const handleUndo = () => {
     if (isSubmitting || strokes.length === 0) return;
+    soundEngine.playUndoZip();
     setStrokes((prev) => prev.slice(0, -1));
   };
 
   const handleClear = () => {
     if (isSubmitting || strokes.length === 0) return;
+    soundEngine.playUndoZip();
     setStrokes([]);
   };
 
@@ -320,15 +377,25 @@ export function DrawScreen({
 
   const roundLabel =
     mode === "daily"
-      ? `ROUND ${roundIndex + 1}/${totalRounds} • ${artwork.difficulty.toUpperCase()}`
-      : `ARCHIVE • ${artwork.difficulty.toUpperCase()}`;
+      ? `R${roundIndex + 1}/${totalRounds} • ${artwork.shortTitle}`
+      : mode === "rematch"
+        ? `REMATCH • ${artwork.shortTitle}`
+        : `ARCHIVE • ${artwork.shortTitle}`;
 
   return (
-    <div className="flex h-full flex-col justify-between gap-2 px-3.5 py-2.5 overflow-hidden select-none">
+    <div className="relative flex h-full flex-col justify-between gap-2 px-3.5 py-2.5 overflow-hidden select-none">
+      {/* Pulsing Crimson Vignette in final 7 seconds */}
+      {isUrgent && (
+        <div
+          aria-hidden="true"
+          className="urgent-vignette pointer-events-none absolute inset-0 z-20"
+        />
+      )}
+
       {/* Top: Round Info + 30s Draining Pixel Timer */}
-      <div className="shrink-0 flex flex-col gap-1.5">
+      <div className="shrink-0 flex flex-col gap-1.5 z-10">
         <div className="flex items-center justify-between gap-2">
-          <span className="font-pixel text-[8px] sm:text-[9px] text-gold uppercase tracking-wider">
+          <span className="font-pixel text-[8px] sm:text-[9px] text-gold-bright uppercase tracking-wider whitespace-nowrap">
             {roundLabel}
           </span>
           <span
@@ -348,91 +415,151 @@ export function DrawScreen({
         >
           <div
             className={`h-full transition-[width] duration-75 ease-linear ${
-              isUrgent ? "bg-crimson" : "bg-gold"
+              isUrgent ? "bg-crimson" : "bg-gold-bright"
             }`}
             style={{ width: `${progressPct}%` }}
           />
         </div>
       </div>
 
-      {/* Center: Painting with Locked Pixel-Snapped Cutout Canvas */}
-      <div className="flex-1 min-h-0 flex items-center justify-center py-0.5">
+      {/* Center: Auto-Zoomed Painting Viewport Centered on Cutout Mask */}
+      <div
+        className="flex-1 min-h-0 flex items-center justify-center py-0.5 z-10"
+        style={{ touchAction: "none" }}
+      >
         <PixelFrame
           variant="velvet"
           compact
-          className="p-1.5 bg-velvet-deep max-h-full flex items-center justify-center"
+          className="p-1.5 bg-velvet-deep w-full h-full max-h-[340px] sm:max-h-[395px] flex items-center justify-center"
         >
-          <div className="relative inline-block border-2 border-gold-dim bg-gallery overflow-hidden">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img
-              src={artwork.imagePath}
-              alt={artwork.title}
-              draggable={false}
-              onLoad={handleImageLoad}
-              className="pixelated block max-h-[calc(100dvh-310px)] sm:max-h-[410px] w-auto max-w-full object-contain pointer-events-none select-none"
-            />
-
-            {/* Clipped Cutout Mask Drawing Zone */}
+          <div
+            className="relative h-full w-full overflow-hidden border-2 border-gold-dim bg-gallery flex items-center justify-center"
+            style={{ touchAction: "none" }}
+          >
+            {/* Auto-zoomed wrapper centered cleanly on the cutout mask */}
             <div
               style={{
-                left: `${artwork.mask.x}%`,
-                top: `${artwork.mask.y}%`,
-                width: `${artwork.mask.width}%`,
-                height: `${artwork.mask.height}%`,
+                transform: zoomTransform,
+                transformOrigin: "center center",
+                touchAction: "none",
               }}
-              className="absolute border-2 border-dashed border-gold cutout-checkerboard overflow-hidden shadow-[0_0_0_2px_rgba(20,17,15,0.85)]"
+              className="relative inline-block will-change-transform"
             >
-              <canvas
-                ref={canvasRef}
-                width={canvasDims.w}
-                height={canvasDims.h}
-                onPointerDown={handlePointerDown}
-                onPointerMove={handlePointerMove}
-                onPointerUp={finishStroke}
-                onPointerCancel={finishStroke}
-                style={{ touchAction: "none" }}
-                className="pixelated block h-full w-full cursor-crosshair"
-                aria-label={`Forge cutout canvas for ${artwork.title}`}
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={artwork.imagePath}
+                alt={artwork.title}
+                draggable={false}
+                onLoad={handleImageLoad}
+                className="pixel-art-pop block max-h-[310px] sm:max-h-[360px] w-auto max-w-full object-contain pointer-events-none select-none"
               />
+
+              {/* Clipped Cutout Mask Drawing Zone */}
+              <div
+                style={{
+                  left: `${artwork.mask.x}%`,
+                  top: `${artwork.mask.y}%`,
+                  width: `${artwork.mask.width}%`,
+                  height: `${artwork.mask.height}%`,
+                  touchAction: "none",
+                }}
+                className="absolute border-2 border-dashed border-gold-bright cutout-checkerboard overflow-hidden shadow-[0_0_0_2px_rgba(20,17,15,0.9)]"
+              >
+                <canvas
+                  ref={canvasRef}
+                  width={canvasDims.w}
+                  height={canvasDims.h}
+                  onPointerDown={handlePointerDown}
+                  onPointerMove={handlePointerMove}
+                  onPointerUp={finishStroke}
+                  onPointerCancel={finishStroke}
+                  style={{ touchAction: "none" }}
+                  className={`pixelated block h-full w-full ${
+                    tool === "fill" ? "cursor-cell" : "cursor-crosshair"
+                  }`}
+                  aria-label={`Forge cutout canvas for ${artwork.title}`}
+                />
+              </div>
             </div>
           </div>
         </PixelFrame>
       </div>
 
-      {/* Bottom Controls Bar: Swatches + Brush Sizes + Undo/Clear + Submit */}
-      <div className="shrink-0 flex flex-col gap-2 pb-0.5">
-        {/* Row 1: 4 Pigment Swatches + 3 Brush Sizes */}
-        <div className="flex items-center justify-between gap-2 bg-velvet-deep border-2 border-gold-dim px-2.5 py-2">
-          {/* 4 Painting-Specific Pigment Swatches */}
-          <div className="flex items-center gap-2" role="radiogroup" aria-label="Pigment swatches">
-            {artwork.palette.map((hex, i) => {
-              const active = selectedColor === hex;
-              return (
-                <button
-                  key={hex}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  aria-label={`Pigment ${i + 1}: ${hex}`}
-                  onClick={() => setSelectedColor(hex)}
-                  style={{ backgroundColor: hex }}
-                  className={`h-7 w-7 cursor-pointer transition-transform ${
-                    active
-                      ? "scale-110 ring-2 ring-cream shadow-[0_0_0_3px_#14110f,0_0_0_5px_#d4af37]"
-                      : "border-2 border-cream/35 hover:scale-105"
-                  }`}
-                />
-              );
-            })}
-          </div>
+      {/* Bottom Controls Bar: 6 Free + 2 Pro Pigments, S/M/L + FILL, UNDO/CLEAR, SUBMIT */}
+      <div className="shrink-0 flex flex-col gap-2 pb-0.5 z-10">
+        {/* Row 1: 6 Free Pigments + 2 Padlocked Pro Studio Pigments */}
+        <div
+          className="flex items-center justify-between gap-1 bg-velvet-deep border-2 border-gold-dim px-2 py-1.5"
+          role="radiogroup"
+          aria-label="Pigment palette"
+        >
+          {artwork.palette.map((hex, i) => {
+            const active = selectedColor === hex;
+            return (
+              <button
+                key={`free-${hex}-${i}`}
+                type="button"
+                role="radio"
+                aria-checked={active}
+                aria-label={`Pigment ${i + 1}: ${hex}`}
+                onClick={() => setSelectedColor(hex)}
+                style={{ backgroundColor: hex }}
+                className={`h-7 w-7 shrink-0 cursor-pointer transition-transform ${
+                  active
+                    ? "scale-110 ring-2 ring-cream shadow-[0_0_0_2px_#14110f,0_0_0_4px_#f5c542]"
+                    : "border-2 border-cream/35 hover:scale-105"
+                }`}
+              />
+            );
+          })}
 
-          {/* Divider */}
-          <div aria-hidden="true" className="h-6 w-[2px] bg-gold-dim/50" />
+          <div aria-hidden="true" className="h-6 w-[2px] bg-gold-dim/60 shrink-0" />
 
-          {/* 3 Brush Sizes (S / M / L) */}
-          <div className="flex items-center gap-1.5" role="radiogroup" aria-label="Brush size">
+          {artwork.proPalette.map((hex, i) => {
+            const active = passUnlocked && selectedColor === hex;
+            return (
+              <button
+                key={`pro-${hex}-${i}`}
+                type="button"
+                aria-label={
+                  passUnlocked
+                    ? `Pro Pigment ${i + 1}: ${hex}`
+                    : `Locked Pro Studio Pigment ${i + 1}`
+                }
+                onClick={() => {
+                  if (passUnlocked) {
+                    setSelectedColor(hex);
+                  } else {
+                    onNotify("Pro Studio Pigment — Unlock after Heist", 1500);
+                  }
+                }}
+                style={{ backgroundColor: hex }}
+                className={`relative flex h-7 w-7 shrink-0 items-center justify-center cursor-pointer transition-transform ${
+                  active
+                    ? "scale-110 ring-2 ring-cream shadow-[0_0_0_2px_#14110f,0_0_0_4px_#f5c542]"
+                    : passUnlocked
+                      ? "border-2 border-gold-bright hover:scale-105"
+                      : "border-2 border-gold-dim/80 opacity-85"
+                }`}
+              >
+                {!passUnlocked && (
+                  <span
+                    aria-hidden="true"
+                    className="text-[10px] leading-none drop-shadow-[0_1px_2px_#000]"
+                  >
+                    🔒
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Row 2: Brush Sizes (S/M/L) + FILL Bucket + UNDO / CLEAR */}
+        <div className="flex items-center justify-between gap-1.5">
+          <div className="flex items-center gap-1" role="radiogroup" aria-label="Brush and fill tools">
             {(["S", "M", "L"] as BrushSizeKey[]).map((key) => {
-              const active = brushKey === key;
+              const active = tool === "brush" && brushKey === key;
               const dotPx = key === "S" ? 6 : key === "M" ? 10 : 14;
               return (
                 <button
@@ -441,11 +568,14 @@ export function DrawScreen({
                   role="radio"
                   aria-checked={active}
                   aria-label={`Brush size ${key} (${BRUSH_PIXEL_SIZES[key]}px)`}
-                  onClick={() => setBrushKey(key)}
+                  onClick={() => {
+                    setTool("brush");
+                    setBrushKey(key);
+                  }}
                   className={`flex h-7 w-7 items-center justify-center cursor-pointer border-2 ${
                     active
-                      ? "border-gold bg-gold/25"
-                      : "border-gold-dim/60 bg-velvet hover:border-gold"
+                      ? "border-gold-bright bg-gold/30"
+                      : "border-gold-dim/60 bg-velvet-deep hover:border-gold"
                   }`}
                 >
                   <span
@@ -455,12 +585,26 @@ export function DrawScreen({
                 </button>
               );
             })}
-          </div>
-        </div>
 
-        {/* Row 2: UNDO / CLEAR + Guardrail Status */}
-        <div className="flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2">
+            {/* Paint Bucket FILL Tool */}
+            <button
+              type="button"
+              role="radio"
+              aria-checked={tool === "fill"}
+              aria-label="Paint bucket fill tool"
+              onClick={() => setTool("fill")}
+              className={`flex h-7 items-center gap-1 px-2 cursor-pointer border-2 font-pixel text-[8px] uppercase ${
+                tool === "fill"
+                  ? "border-gold-bright bg-gold text-ink"
+                  : "border-gold-dim/60 bg-velvet-deep text-cream hover:border-gold"
+              }`}
+            >
+              <span aria-hidden="true">🪣</span>
+              <span>FILL</span>
+            </button>
+          </div>
+
+          <div className="flex items-center gap-1.5">
             <PixelButton
               variant="velvet"
               size="sm"
@@ -478,26 +622,26 @@ export function DrawScreen({
               CLEAR
             </PixelButton>
           </div>
-
-          <span className="font-mono text-[10px] text-cream/70 text-right">
-            {canManualSubmit
-              ? `${strokeCount} strokes • Ready`
-              : `Paint ${Math.max(0, MIN_STROKES - strokeCount)} more stroke${
-                  MIN_STROKES - strokeCount === 1 ? "" : "s"
-                } to submit`}
-          </span>
         </div>
 
-        {/* Row 3: Primary Submit CTA */}
-        <PixelButton
-          variant="gold"
-          size="md"
-          fullWidth
-          disabled={!canManualSubmit}
-          onClick={() => void finalizeSubmission()}
-        >
-          {isSubmitting ? "SEALING CANVAS..." : "[ SUBMIT FORGERY ]"}
-        </PixelButton>
+        {/* Row 3: Primary Submit CTA + Guardrail Counter */}
+        <div className="flex flex-col gap-1">
+          <PixelButton
+            variant="gold"
+            size="md"
+            fullWidth
+            disabled={!canManualSubmit}
+            onClick={() => void finalizeSubmission()}
+          >
+            {isSubmitting
+              ? "SEALING CANVAS..."
+              : canManualSubmit
+                ? "[ SUBMIT FORGERY ]"
+                : `PAINT ${MIN_STROKES - strokeCount} MORE STROKE${
+                    MIN_STROKES - strokeCount === 1 ? "" : "S"
+                  } TO SUBMIT`}
+          </PixelButton>
+        </div>
       </div>
     </div>
   );

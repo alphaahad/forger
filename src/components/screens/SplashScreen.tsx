@@ -18,6 +18,7 @@ interface SplashScreenProps {
   onStartArchive?: (artwork: Artwork) => void;
   onOpenArchive: () => void;
   onRestorePass: () => void;
+  onResetDemo: () => void;
 }
 
 function formatScore(raw?: string): string {
@@ -38,6 +39,7 @@ export function SplashScreen({
   onStartArchive,
   onOpenArchive,
   onRestorePass,
+  onResetDemo,
 }: SplashScreenProps) {
   const hasChallenge = Boolean(challenge?.name && challenge?.score);
   const challengedArt = getArtworkById(challenge?.artId);
@@ -75,7 +77,7 @@ export function SplashScreen({
               <img
                 src={featuredArt.imagePath}
                 alt={featuredArt.title}
-                className="pixelated block w-full h-auto max-h-[200px] object-cover"
+                className="pixel-art-pop block w-full h-auto max-h-[200px] object-cover"
               />
               {/* Cutout target reticle preview */}
               <div
@@ -86,14 +88,14 @@ export function SplashScreen({
                   width: `${featuredArt.mask.width}%`,
                   height: `${featuredArt.mask.height}%`,
                 }}
-                className="absolute border-2 border-dashed border-gold bg-gallery/35 shadow-[inset_0_0_0_1px_rgba(20,17,15,0.85)]"
+                className="absolute border-2 border-dashed border-gold-bright bg-gallery/35 shadow-[inset_0_0_0_1px_rgba(20,17,15,0.85)]"
               />
             </div>
           </PixelFrame>
 
           {/* Daily Edition Badge */}
           <div className="mt-2 flex justify-center">
-            <span className="inline-block whitespace-nowrap bg-crimson px-2.5 py-0.5 font-pixel text-[8px] tracking-widest text-cream uppercase shadow-[2px_2px_0_0_#000]">
+            <span className="inline-block whitespace-nowrap bg-velvet-crimson border border-gold px-2.5 py-0.5 font-pixel text-[8px] tracking-widest text-cream uppercase shadow-[2px_2px_0_0_#000]">
               GALLERY WING • 3 ROUNDS
             </span>
           </div>
@@ -135,7 +137,7 @@ export function SplashScreen({
             fullWidth
             onClick={() => onStartArchive(challengedArt)}
           >
-            [ FORGE {challengedArt.title.toUpperCase()} (1 ROUND) ]
+            [ FORGE {challengedArt.shortTitle.toUpperCase()} (1 ROUND) ]
           </PixelButton>
         )}
 
@@ -159,9 +161,16 @@ export function SplashScreen({
           </PixelButton>
         )}
 
-        <p className="text-center font-mono text-[10px] text-cream/55 tracking-wide">
-          NO LOGIN REQUIRED • DAILY CC0 MASTERPIECES
-        </p>
+        <div className="flex items-center justify-between px-1 font-mono text-[10px] text-cream/55">
+          <span>NO LOGIN REQUIRED • CC0</span>
+          <button
+            type="button"
+            onClick={onResetDemo}
+            className="text-cream/45 hover:text-crimson cursor-pointer"
+          >
+            [Reset Demo]
+          </button>
+        </div>
       </div>
     </div>
   );

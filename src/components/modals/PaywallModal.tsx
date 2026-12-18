@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { mintVaultKey } from "@/lib/storage";
+import type { PaywallTrigger } from "@/types/game";
 import { PixelFrame } from "@/components/ui/PixelFrame";
 import { PixelButton } from "@/components/ui/PixelButton";
 
@@ -21,24 +22,34 @@ const PLANS: PlanOption[] = [
     id: "biweekly",
     name: "Bi-Weekly Pass",
     prices: { US: "$2.49 / 2 wks", IN: "₹59 / 2 wks" },
-    subtext: "Full Archive + Custom Challenges",
+    subtext: "Full Archive + Rematches + Forensics",
   },
   {
     id: "monthly",
     name: "Monthly Pass",
     prices: { US: "$3.49 / mo", IN: "₹99 / mo" },
-    subtext: "Unlimited Heists + Archive",
+    subtext: "Unlimited Heists + Pro Pigments",
   },
   {
     id: "annual",
     name: "Annual Collector Pass",
     badge: "BEST VALUE",
     prices: { US: "$22.99 / yr", IN: "₹599 / yr" },
-    subtext: "Save 45% • All Future Wings",
+    subtext: "Save 45% • All Frames & Museum Wall",
   },
 ];
 
+const DEFAULT_TRIGGER_HEADLINES: Record<PaywallTrigger, string> = {
+  rematch: "UNLOCK INSTANT REMATCHES + PRO STUDIO",
+  archive: "UNLOCK THE FULL 6+ MASTERPIECE ARCHIVE",
+  forensics: "UNLOCK CURATOR'S FORENSICS + SLIDER",
+  frame: "UNLOCK GILDED & INTERPOL PLAQUE FRAMES",
+  challenge: "UNLOCK CUSTOM 1v1 FRIEND CHALLENGES",
+};
+
 interface PaywallModalProps {
+  trigger: PaywallTrigger;
+  headline?: string;
   onClose: () => void;
   onRegionToggle: (region: PppRegion) => void;
   onCheckoutComplete: (payload: {
@@ -46,11 +57,14 @@ interface PaywallModalProps {
     region: PppRegion;
     priceLabel: string;
     vaultKey: string;
+    trigger: PaywallTrigger;
   }) => void;
   onNotify: (msg: string) => void;
 }
 
 export function PaywallModal({
+  trigger,
+  headline,
   onClose,
   onRegionToggle,
   onCheckoutComplete,
@@ -62,6 +76,7 @@ export function PaywallModal({
   const [copied, setCopied] = useState(false);
 
   const activePlan = PLANS.find((p) => p.id === selectedPlan) ?? PLANS[2];
+  const displayHeadline = headline || DEFAULT_TRIGGER_HEADLINES[trigger];
 
   const handleRegionChange = (next: PppRegion) => {
     if (next === region) return;
@@ -77,6 +92,7 @@ export function PaywallModal({
       region,
       priceLabel: activePlan.prices[region],
       vaultKey: key,
+      trigger,
     });
   };
 
@@ -96,25 +112,25 @@ export function PaywallModal({
       role="dialog"
       aria-modal="true"
       aria-label="FORGER Museum Pass Paywall"
-      className="absolute inset-0 z-40 flex items-center justify-center bg-gallery/90 p-3 backdrop-blur-[1px]"
+      className="absolute inset-0 z-40 flex items-center justify-center bg-gallery/92 p-3 backdrop-blur-[1px]"
     >
       <div className="w-full max-w-[396px] max-h-full overflow-y-auto">
         <PixelFrame variant="velvet" corners className="p-4 bg-velvet">
           {/* Header */}
           <div className="flex items-start justify-between gap-2 border-b-2 border-gold-dim pb-2.5">
-            <div>
-              <span className="inline-block bg-gold px-1.5 py-0.5 font-pixel text-[7px] text-ink uppercase">
-                ACCOUNTLESS PASS
+            <div className="min-w-0">
+              <span className="inline-block bg-velvet-crimson border border-gold px-1.5 py-0.5 font-pixel text-[7px] text-cream uppercase">
+                COLLECTOR PASS • NO LOGIN
               </span>
-              <h2 className="mt-1 font-pixel text-xs text-gold">
-                UNLOCK THE VAULT
+              <h2 className="mt-1.5 font-pixel text-[10px] sm:text-[11px] leading-relaxed text-gold-bright uppercase">
+                {displayHeadline}
               </h2>
             </div>
             <button
               type="button"
               onClick={onClose}
               aria-label="Close paywall"
-              className="font-pixel text-[10px] text-cream/70 hover:text-crimson cursor-pointer"
+              className="font-pixel text-[10px] text-cream/70 hover:text-crimson cursor-pointer shrink-0"
             >
               [X]
             </button>
@@ -133,7 +149,7 @@ export function PaywallModal({
                     onClick={() => handleRegionChange("US")}
                     className={`px-2 py-1 font-mono text-[11px] font-bold cursor-pointer border-2 ${
                       region === "US"
-                        ? "border-gold bg-gold text-ink"
+                        ? "border-gold-bright bg-gold text-ink"
                         : "border-gold-dim/50 bg-velvet text-cream/80"
                     }`}
                   >
@@ -144,7 +160,7 @@ export function PaywallModal({
                     onClick={() => handleRegionChange("IN")}
                     className={`px-2 py-1 font-mono text-[11px] font-bold cursor-pointer border-2 ${
                       region === "IN"
-                        ? "border-gold bg-gold text-ink"
+                        ? "border-gold-bright bg-gold text-ink"
                         : "border-gold-dim/50 bg-velvet text-cream/80"
                     }`}
                   >
@@ -164,12 +180,12 @@ export function PaywallModal({
                       onClick={() => setSelectedPlan(plan.id)}
                       className={`relative w-full text-left p-2.5 border-2 cursor-pointer transition-colors ${
                         isSelected
-                          ? "border-gold bg-velvet-deep shadow-[inset_0_0_0_1px_#d4af37]"
+                          ? "border-gold-bright bg-velvet-deep shadow-[inset_0_0_0_1px_#f5c542]"
                           : "border-gold-dim/50 bg-velvet-deep/60 hover:border-gold-dim"
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
-                        <div className="flex items-center gap-1.5">
+                        <div className="flex items-center gap-1.5 flex-wrap">
                           <span className="font-pixel text-[9px] text-cream">
                             {plan.name}
                           </span>
@@ -179,7 +195,7 @@ export function PaywallModal({
                             </span>
                           )}
                         </div>
-                        <span className="font-pixel text-[10px] text-gold shrink-0">
+                        <span className="font-pixel text-[10px] text-gold-bright shrink-0">
                           {plan.prices[region]}
                         </span>
                       </div>
@@ -202,7 +218,6 @@ export function PaywallModal({
                   [ STRIPE EXPRESS • {activePlan.prices[region]} ]
                 </PixelButton>
 
-                {/* Payment method badges */}
                 <div className="flex items-center justify-center gap-2 font-mono text-[10px] text-cream/75">
                   <span className="border border-gold-dim/60 bg-velvet-deep px-1.5 py-0.5">
                     Apple Pay
@@ -250,7 +265,7 @@ export function PaywallModal({
                 fullWidth
                 onClick={onClose}
               >
-                [ ENTER UNLOCKED ARCHIVE ]
+                [ CONTINUE WITH PASS ]
               </PixelButton>
             </div>
           )}
