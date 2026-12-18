@@ -241,7 +241,7 @@ export async function exportCompositeForgery({
   for (let y = 0; y < mh; y += tile) {
     for (let x = 0; x < mw; x += tile) {
       const isEven = (Math.floor(x / tile) + Math.floor(y / tile)) % 2 === 0;
-      ctx.fillStyle = isEven ? "#1b1613" : "#241e19";
+      ctx.fillStyle = isEven ? "#0E2B22" : "#163E31";
       ctx.fillRect(
         mx + x,
         my + y,

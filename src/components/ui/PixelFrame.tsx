@@ -15,24 +15,26 @@ const VARIANT_STYLES: Record<
   { bg: string; text: string; vars: CSSProperties; rivet: string }
 > = {
   velvet: {
-    bg: "bg-velvet",
+    bg: "bg-velvet border border-felt-border",
     text: "text-cream",
     vars: {
-      "--px-border": "#d4af37",
-      "--px-hi": "rgba(244, 235, 217, 0.12)",
-      "--px-lo": "rgba(0, 0, 0, 0.45)",
-      "--px-drop": "rgba(0, 0, 0, 0.55)",
+      "--px-border": "#F4C95D",
+      "--px-border-lo": "#9E7B22",
+      "--px-hi": "rgba(255, 228, 158, 0.14)",
+      "--px-lo": "rgba(10, 34, 27, 0.55)",
+      "--px-drop": "rgba(4, 15, 12, 0.65)",
     } as CSSProperties,
     rivet: "bg-gold",
   },
   dark: {
-    bg: "bg-velvet-deep",
+    bg: "bg-velvet-deep border border-felt-border",
     text: "text-cream",
     vars: {
-      "--px-border": "#6e5a22",
-      "--px-hi": "rgba(212, 175, 55, 0.08)",
-      "--px-lo": "rgba(0, 0, 0, 0.5)",
-      "--px-drop": "rgba(0, 0, 0, 0.4)",
+      "--px-border": "#1E5241",
+      "--px-border-lo": "#0A221B",
+      "--px-hi": "rgba(244, 201, 93, 0.08)",
+      "--px-lo": "rgba(4, 15, 12, 0.55)",
+      "--px-drop": "rgba(4, 15, 12, 0.5)",
     } as CSSProperties,
     rivet: "bg-gold-dim",
   },
@@ -40,10 +42,11 @@ const VARIANT_STYLES: Record<
     bg: "bg-cream",
     text: "text-ink",
     vars: {
-      "--px-border": "#d4af37",
-      "--px-hi": "rgba(255, 255, 255, 0.65)",
-      "--px-lo": "rgba(130, 108, 72, 0.35)",
-      "--px-drop": "rgba(0, 0, 0, 0.5)",
+      "--px-border": "#F4C95D",
+      "--px-border-lo": "#9E7B22",
+      "--px-hi": "rgba(255, 255, 255, 0.75)",
+      "--px-lo": "rgba(158, 123, 34, 0.28)",
+      "--px-drop": "rgba(4, 15, 12, 0.55)",
     } as CSSProperties,
     rivet: "bg-gold-dim",
   },
@@ -51,10 +54,11 @@ const VARIANT_STYLES: Record<
     bg: "bg-gold",
     text: "text-ink",
     vars: {
-      "--px-border": "#f4ebd9",
+      "--px-border": "#FFE49E",
+      "--px-border-lo": "#9E7B22",
       "--px-hi": "rgba(255, 255, 255, 0.45)",
-      "--px-lo": "rgba(104, 78, 14, 0.45)",
-      "--px-drop": "rgba(0, 0, 0, 0.5)",
+      "--px-lo": "rgba(158, 123, 34, 0.45)",
+      "--px-drop": "rgba(4, 15, 12, 0.55)",
     } as CSSProperties,
     rivet: "bg-ink",
   },
@@ -62,10 +66,11 @@ const VARIANT_STYLES: Record<
     bg: "bg-crimson",
     text: "text-cream",
     vars: {
-      "--px-border": "#f4ebd9",
+      "--px-border": "#FAF6EE",
+      "--px-border-lo": "#9E2B39",
       "--px-hi": "rgba(255, 255, 255, 0.25)",
-      "--px-lo": "rgba(80, 12, 12, 0.45)",
-      "--px-drop": "rgba(0, 0, 0, 0.5)",
+      "--px-lo": "rgba(95, 20, 30, 0.45)",
+      "--px-drop": "rgba(4, 15, 12, 0.55)",
     } as CSSProperties,
     rivet: "bg-cream",
   },
@@ -89,19 +94,19 @@ export function PixelFrame({
         <>
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-1.5 left-1.5 h-1 w-1 ${style.rivet} opacity-80`}
+            className={`pointer-events-none absolute top-1.5 left-1.5 h-1 w-1 ${style.rivet} opacity-85`}
           />
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute top-1.5 right-1.5 h-1 w-1 ${style.rivet} opacity-80`}
+            className={`pointer-events-none absolute top-1.5 right-1.5 h-1 w-1 ${style.rivet} opacity-85`}
           />
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute bottom-1.5 left-1.5 h-1 w-1 ${style.rivet} opacity-80`}
+            className={`pointer-events-none absolute bottom-1.5 left-1.5 h-1 w-1 ${style.rivet} opacity-85`}
           />
           <span
             aria-hidden="true"
-            className={`pointer-events-none absolute bottom-1.5 right-1.5 h-1 w-1 ${style.rivet} opacity-80`}
+            className={`pointer-events-none absolute bottom-1.5 right-1.5 h-1 w-1 ${style.rivet} opacity-85`}
           />
         </>
       )}

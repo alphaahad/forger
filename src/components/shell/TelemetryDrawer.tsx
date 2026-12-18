@@ -40,9 +40,10 @@ export function TelemetryDrawer({
         className="pointer-events-auto pixel-box-sm flex items-center gap-2 bg-velvet-deep px-3 py-2 text-gold-bright hover:bg-velvet cursor-pointer"
         style={
           {
-            "--px-border": "#f5c542",
-            "--px-hi": "rgba(244,235,217,0.12)",
-            "--px-lo": "rgba(0,0,0,0.45)",
+            "--px-border": "#F4C95D",
+            "--px-border-lo": "#9E7B22",
+            "--px-hi": "rgba(255,228,158,0.12)",
+            "--px-lo": "rgba(10,34,27,0.5)",
           } as React.CSSProperties
         }
       >

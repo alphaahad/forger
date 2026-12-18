@@ -45,6 +45,7 @@ const FRAME_THEMES: Record<
   PlaqueFrameStyle,
   {
     bg: string;
+    panel: string;
     outerBorder: string;
     innerBorder: string;
     headerColor: string;
@@ -53,26 +54,29 @@ const FRAME_THEMES: Record<
   }
 > = {
   bronze: {
-    bg: "#16120f",
-    outerBorder: "#b07d44",
-    innerBorder: "#6e4b24",
-    headerColor: "#d9a05b",
+    bg: "#0A221B",
+    panel: "#13382C",
+    outerBorder: "#C28E52",
+    innerBorder: "#1E5241",
+    headerColor: "#E0AE72",
     subtitle: "CLASSIC BRONZE APPRAISAL",
     showFooterWatermark: true,
   },
   gold: {
-    bg: "#14100d",
-    outerBorder: "#f5c542",
-    innerBorder: "#9c7316",
-    headerColor: "#f5c542",
+    bg: "#0A221B",
+    panel: "#13382C",
+    outerBorder: "#F4C95D",
+    innerBorder: "#9E7B22",
+    headerColor: "#FFE49E",
     subtitle: "GILDED COLLECTOR EDITION",
     showFooterWatermark: true,
   },
   interpol: {
-    bg: "#120d0e",
-    outerBorder: "#c93b3b",
-    innerBorder: "#7d1927",
-    headerColor: "#f4ebd9",
+    bg: "#0A221B",
+    panel: "#13382C",
+    outerBorder: "#E04F5F",
+    innerBorder: "#9E2B39",
+    headerColor: "#FAF6EE",
     subtitle: "INTERPOL CLASSIFIED DOSSIER",
     showFooterWatermark: false,
   },
@@ -101,13 +105,13 @@ export async function renderSharePlaqueBlob({
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("Canvas 2D context unavailable");
 
-  // 1. Background + subtle gallery stripes
+  // 1. Emerald Vault background + subtle auction stripes
   ctx.fillStyle = theme.bg;
   ctx.fillRect(0, 0, W, H);
   ctx.fillStyle =
     frameStyle === "interpol"
-      ? "rgba(201, 59, 59, 0.04)"
-      : "rgba(244, 235, 217, 0.025)";
+      ? "rgba(224, 79, 95, 0.05)"
+      : "rgba(30, 82, 65, 0.25)";
   for (let x = 0; x < W; x += 28) {
     ctx.fillRect(x, 0, 4, H);
   }
@@ -138,7 +142,7 @@ export async function renderSharePlaqueBlob({
   ctx.font = 'bold 58px "Press Start 2P", monospace';
   ctx.fillText("FORGER", W / 2, 168);
 
-  ctx.fillStyle = frameStyle === "interpol" ? "#c93b3b" : "#f4ebd9";
+  ctx.fillStyle = frameStyle === "interpol" ? "#E04F5F" : "#A3C2B7";
   ctx.font = 'bold 26px "Space Mono", monospace';
   ctx.fillText(theme.subtitle, W / 2, 218);
 
@@ -148,7 +152,7 @@ export async function renderSharePlaqueBlob({
   const frameW = W - 300;
   const frameH = 820;
 
-  ctx.fillStyle = "#1e1915";
+  ctx.fillStyle = theme.panel;
   ctx.fillRect(frameX, frameY, frameW, frameH);
   ctx.strokeStyle = theme.outerBorder;
   ctx.lineWidth = 12;
@@ -196,7 +200,7 @@ export async function renderSharePlaqueBlob({
   }
 
   // 5. Artwork Title & Valuation
-  ctx.fillStyle = "#f4ebd9";
+  ctx.fillStyle = "#FAF6EE";
   ctx.font = 'bold 30px "Space Mono", monospace';
   ctx.fillText(
     `${submission.artwork.title.toUpperCase()} (${submission.artwork.year})`,
@@ -204,7 +208,7 @@ export async function renderSharePlaqueBlob({
     1155
   );
 
-  ctx.fillStyle = appraisal.valuationUsd >= 500 ? "#f5c542" : "#c93b3b";
+  ctx.fillStyle = appraisal.valuationUsd >= 500 ? "#F4C95D" : "#E04F5F";
   ctx.font = 'bold 64px "Press Start 2P", monospace';
   ctx.fillText(formatUsd(appraisal.valuationUsd), W / 2, 1255);
 
@@ -219,32 +223,32 @@ export async function renderSharePlaqueBlob({
   const stampY = 1295;
   ctx.fillStyle =
     appraisal.confiscated || appraisal.isGraffiti || frameStyle === "interpol"
-      ? "#c93b3b"
+      ? "#E04F5F"
       : theme.outerBorder;
   ctx.fillRect(stampX, stampY, stampW, 66);
-  ctx.strokeStyle = "#f4ebd9";
+  ctx.strokeStyle = "#FAF6EE";
   ctx.lineWidth = 4;
   ctx.strokeRect(stampX, stampY, stampW, 66);
 
   ctx.fillStyle =
     appraisal.confiscated || appraisal.isGraffiti || frameStyle === "interpol"
-      ? "#f4ebd9"
-      : "#1a1410";
+      ? "#FAF6EE"
+      : "#0A221B";
   ctx.fillText(stampText, W / 2, stampY + 44);
 
-  // 6. Museum Cream Critic Roast Plaque
+  // 6. Ivory Museum Critic Roast Plaque
   const plaqueX = 110;
   const plaqueY = 1405;
   const plaqueW = W - 220;
   const plaqueH = 260;
 
-  ctx.fillStyle = "#f4ebd9";
+  ctx.fillStyle = "#FAF6EE";
   ctx.fillRect(plaqueX, plaqueY, plaqueW, plaqueH);
   ctx.strokeStyle = theme.outerBorder;
   ctx.lineWidth = 8;
   ctx.strokeRect(plaqueX, plaqueY, plaqueW, plaqueH);
 
-  ctx.fillStyle = "#1a1410";
+  ctx.fillStyle = "#0A221B";
   ctx.font = 'bold 30px "Space Mono", monospace';
   const lines = wrapLines(ctx, `"${appraisal.criticRoast}"`, plaqueW - 80, 4);
   const startY = plaqueY + 72;
@@ -252,12 +256,12 @@ export async function renderSharePlaqueBlob({
     ctx.fillText(line, W / 2, startY + i * 42);
   });
 
-  ctx.fillStyle = "#6e5a22";
+  ctx.fillStyle = "#1E5241";
   ctx.font = 'bold 24px "Space Mono", monospace';
   ctx.fillText(`— ${appraisal.personaName}`, W / 2, plaqueY + plaqueH - 32);
 
   // 7. Percentile & Streak + Optional Watermark Footer
-  ctx.fillStyle = "#f4ebd9";
+  ctx.fillStyle = "#A3C2B7";
   ctx.font = 'bold 26px "Space Mono", monospace';
   ctx.fillText(
     `${percentileLabel}  •  ${Math.max(1, streak)}-Day Heist Streak`,
@@ -270,7 +274,7 @@ export async function renderSharePlaqueBlob({
     ctx.font = 'bold 28px "Press Start 2P", monospace';
     ctx.fillText("forger.app", W / 2, 1820);
   } else {
-    ctx.fillStyle = "#c93b3b";
+    ctx.fillStyle = "#E04F5F";
     ctx.font = 'bold 22px "Press Start 2P", monospace';
     ctx.fillText("CASE FILE // CLEARANCE LEVEL S", W / 2, 1820);
   }

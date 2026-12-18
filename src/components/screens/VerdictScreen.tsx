@@ -58,14 +58,15 @@ function getCountdownToMidnight(): string {
   return [h, m, s].map((v) => String(v).padStart(2, "0")).join(":");
 }
 
-const FRAME_OPTIONS: Array<{
+const FRAME_PILLS: Array<{
   id: PlaqueFrameStyle;
+  icon: string;
   label: string;
   proOnly: boolean;
 }> = [
-  { id: "bronze", label: "Classic Bronze", proOnly: false },
-  { id: "gold", label: "Gilded Gold", proOnly: true },
-  { id: "interpol", label: "Interpol", proOnly: true },
+  { id: "bronze", icon: "🥉", label: "Bronze", proOnly: false },
+  { id: "gold", icon: "👑", label: "Gold", proOnly: true },
+  { id: "interpol", icon: "🚨", label: "Interpol", proOnly: true },
 ];
 
 export function VerdictScreen({
@@ -180,6 +181,7 @@ export function VerdictScreen({
 
   const currentItem = orderedGallery[activeTab] ?? orderedGallery[0];
   const isHighValuation = appraisal.totalValuationUsd >= 10_000;
+  const isSelectedFrameLocked = !passUnlocked && frameStyle !== "bronze";
 
   const handlePrev = () => {
     setActiveTab(
@@ -206,19 +208,20 @@ export function VerdictScreen({
     }
   };
 
-  const handleSelectFrame = (style: PlaqueFrameStyle, proOnly: boolean) => {
-    if (proOnly && !passUnlocked) {
+  const handlePrimaryShareClick = async () => {
+    if (!currentItem || isExporting) return;
+
+    // If user is previewing a locked Gold/Interpol frame, open Paywall directly
+    if (isSelectedFrameLocked) {
       onOpenPaywall(
         "frame",
-        "UNLOCK GILDED GOLD & INTERPOL CLASSIFIED PLAQUES"
+        frameStyle === "gold"
+          ? "UNLOCK GILDED GOLD PLAQUES + FULL ARCHIVE"
+          : "UNLOCK INTERPOL CLASSIFIED PLAQUES (NO WATERMARK)"
       );
       return;
     }
-    setFrameStyle(style);
-  };
 
-  const handleDownloadPlaque = async () => {
-    if (!currentItem || isExporting) return;
     setIsExporting(true);
     try {
       const method = await exportSharePlaque({
@@ -280,6 +283,14 @@ export function VerdictScreen({
     }
   };
 
+  // Live visual frame styling for the active painting preview
+  const livePaintingFrameClasses =
+    frameStyle === "gold"
+      ? "border-[3px] border-gold shadow-[0_0_0_2px_#9E7B22,0_0_14px_rgba(244,201,93,0.45)]"
+      : frameStyle === "interpol"
+        ? "border-[3px] border-crimson shadow-[0_0_0_2px_#9E2B39,0_0_12px_rgba(224,79,95,0.4)]"
+        : "border-[3px] border-[#C28E52] shadow-[0_0_0_2px_#1E5241]";
+
   const displayStreak = Math.max(1, streak);
 
   return (
@@ -316,7 +327,7 @@ export function VerdictScreen({
         )}
 
         <PixelFrame variant="gold" compact className="px-3 py-2.5 text-center">
-          <p className="font-pixel text-[8px] sm:text-[9px] text-ink/80 uppercase tracking-wider">
+          <p className="font-pixel text-[8px] sm:text-[9px] text-ink/85 uppercase tracking-wider">
             {appraisal.curatorHeadline}
           </p>
           <p className="stamp-slam mt-1 font-pixel text-lg sm:text-xl text-ink tabular-nums">
@@ -343,7 +354,7 @@ export function VerdictScreen({
                 type="button"
                 onClick={handlePrev}
                 aria-label="Previous forgery"
-                className="pixel-box-sm bg-velvet-deep px-2 py-1 font-pixel text-[9px] text-gold-bright hover:bg-gold hover:text-ink cursor-pointer"
+                className="pixel-box-sm bg-velvet-deep px-2 py-1 font-pixel text-[9px] text-gold hover:bg-gold hover:text-ink cursor-pointer"
               >
                 ◀
               </button>
@@ -359,7 +370,7 @@ export function VerdictScreen({
                       className={`px-2 py-1 font-pixel text-[7px] sm:text-[8px] uppercase cursor-pointer border-2 whitespace-nowrap ${
                         isActive
                           ? "border-gold-bright bg-gold text-ink"
-                          : "border-gold-dim bg-velvet-deep text-cream/80 hover:border-gold"
+                          : "border-felt-border bg-velvet-deep text-cream-dim hover:border-gold"
                       }`}
                     >
                       {idx === 0 ? "★ TOP" : `#${idx + 1}`}{" "}
@@ -373,7 +384,7 @@ export function VerdictScreen({
                 type="button"
                 onClick={handleNext}
                 aria-label="Next forgery"
-                className="pixel-box-sm bg-velvet-deep px-2 py-1 font-pixel text-[9px] text-gold-bright hover:bg-gold hover:text-ink cursor-pointer"
+                className="pixel-box-sm bg-velvet-deep px-2 py-1 font-pixel text-[9px] text-gold hover:bg-gold hover:text-ink cursor-pointer"
               >
                 ▶
               </button>
@@ -381,10 +392,12 @@ export function VerdictScreen({
           )}
 
           {/* Active Forged Masterpiece Card */}
-          <PixelFrame variant="velvet" corners className="p-3 bg-velvet-deep">
+          <PixelFrame variant="velvet" corners className="p-3 bg-velvet">
             <div className="flex gap-3 items-start">
-              {/* Full Uncropped Gold-Framed Forgery Image */}
-              <div className="relative shrink-0 w-[104px] sm:w-[116px] border-2 border-gold-bright bg-gallery overflow-hidden">
+              {/* Live-Preview Framed Forgery Image */}
+              <div
+                className={`relative shrink-0 w-[106px] sm:w-[118px] bg-gallery overflow-hidden transition-all ${livePaintingFrameClasses}`}
+              >
                 {currentItem.appraisal.confiscated ? (
                   <div className="flex h-[132px] w-full flex-col items-center justify-center bg-crimson/90 p-2 text-center border-2 border-cream">
                     <span className="font-pixel text-[8px] leading-relaxed text-cream">
@@ -395,12 +408,36 @@ export function VerdictScreen({
                     </span>
                   </div>
                 ) : (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img
-                    src={currentItem.submission.compositeDataUrl}
-                    alt={currentItem.submission.artwork.title}
-                    className="pixel-art-pop block w-full h-auto max-h-[146px] object-cover"
-                  />
+                  <>
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={currentItem.submission.compositeDataUrl}
+                      alt={currentItem.submission.artwork.title}
+                      className="pixel-art-pop block w-full h-auto max-h-[146px] object-cover"
+                    />
+
+                    {/* Live Gilded Gold Frame Overlay */}
+                    {frameStyle === "gold" && (
+                      <span
+                        aria-hidden="true"
+                        className="pointer-events-none absolute top-1 left-1 bg-gold px-1 py-0.5 font-pixel text-[6px] text-ink shadow-[1px_1px_0_#0A221B]"
+                      >
+                        👑 GILDED
+                      </span>
+                    )}
+
+                    {/* Live Interpol Classified Stamp Overlay */}
+                    {frameStyle === "interpol" && (
+                      <div
+                        aria-hidden="true"
+                        className="pointer-events-none absolute inset-0 flex items-center justify-center bg-crimson/20"
+                      >
+                        <span className="-rotate-12 border-2 border-cream bg-crimson/95 px-1.5 py-0.5 font-pixel text-[6px] tracking-wider text-cream shadow-[2px_2px_0_#0A221B]">
+                          INTERPOL CLASSIFIED
+                        </span>
+                      </div>
+                    )}
+                  </>
                 )}
               </div>
 
@@ -419,7 +456,7 @@ export function VerdictScreen({
                   >
                     {currentItem.appraisal.personaStamp}
                   </span>
-                  <span className="font-pixel text-[10px] text-gold-bright">
+                  <span className="font-pixel text-[10px] text-gold">
                     {formatUsd(currentItem.appraisal.valuationUsd)}
                   </span>
                 </div>
@@ -428,19 +465,41 @@ export function VerdictScreen({
                   {currentItem.submission.artwork.shortTitle}
                 </h2>
 
-                {/* Critic Roast Plaque */}
+                {/* Ivory Critic Roast Plaque */}
                 <div className="bg-cream text-ink p-2 border-2 border-gold-dim">
                   <p className="font-mono text-[11px] font-bold leading-snug">
                     &ldquo;{currentItem.appraisal.criticRoast}&rdquo;
                   </p>
-                  <p className="mt-1 font-mono text-[9px] text-ink/70">
+                  <p className="mt-1 font-mono text-[9px] text-ink/75">
                     — {currentItem.appraisal.personaName}
                   </p>
                 </div>
               </div>
             </div>
 
-            {/* Hook A: Instant Rematch ("Redeem This Piece") */}
+            {/* A. Live-Switchable Plaque Frame Pills Directly Beneath Painting */}
+            <div className="mt-2.5 grid grid-cols-3 gap-1.5">
+              {FRAME_PILLS.map((pill) => {
+                const active = frameStyle === pill.id;
+                const locked = pill.proOnly && !passUnlocked;
+                return (
+                  <button
+                    key={pill.id}
+                    type="button"
+                    onClick={() => setFrameStyle(pill.id)}
+                    className={`px-1.5 py-1.5 border-2 font-pixel text-[7px] uppercase cursor-pointer text-center transition-colors ${
+                      active
+                        ? "border-gold-bright bg-gold text-ink shadow-[0_2px_0_#9E7B22]"
+                        : "border-felt-border bg-velvet-deep text-cream hover:border-gold"
+                    }`}
+                  >
+                    {pill.icon} {pill.label} {locked ? "🔒" : ""}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Instant Rematch ("Redeem This Piece") */}
             <div className="mt-2.5">
               <PixelButton
                 variant="crimson"
@@ -452,65 +511,90 @@ export function VerdictScreen({
               </PixelButton>
             </div>
 
-            {/* Hook B: Curator's Forensics + Original vs. Forgery Drag Slider */}
-            <div className="mt-2.5 border-t-2 border-gold-dim/40 pt-2.5">
+            {/* B. Plain-English Forensics Card: 🔍 HOW CLOSE WERE YOU? */}
+            <div className="mt-3 border-t-2 border-felt-border pt-2.5">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="font-pixel text-[8px] text-gold-bright uppercase">
-                  CURATOR&apos;S FORENSICS
+                  🔍 HOW CLOSE WERE YOU?
                 </span>
                 <span className="font-mono text-[10px] font-bold text-crimson">
-                  Chaos: {currentItem.appraisal.chaosScore}/100
+                  Chaos {currentItem.appraisal.chaosScore}/100
                 </span>
               </div>
 
-              <div className="relative overflow-hidden border border-gold-dim/60 bg-gallery/80 p-2">
-                <div className={passUnlocked ? "" : "blur-[4px] select-none pointer-events-none"}>
-                  <div className="grid grid-cols-2 gap-2 text-[10px] font-mono mb-2">
-                    <div className="bg-velvet px-2 py-1 border border-gold-dim/50 flex justify-between">
-                      <span className="text-cream/70">Proportion</span>
-                      <span className="font-bold text-gold-bright">
-                        {currentItem.appraisal.proportionScore}%
-                      </span>
-                    </div>
-                    <div className="bg-velvet px-2 py-1 border border-gold-dim/50 flex justify-between">
-                      <span className="text-cream/70">Color Match</span>
-                      <span className="font-bold text-gold-bright">
-                        {currentItem.appraisal.colorMatchScore}%
-                      </span>
-                    </div>
-                  </div>
+              {/* Live Visible Chaos Score Progress Bar */}
+              <div className="mb-2">
+                <div className="h-2 w-full bg-gallery border border-felt-border overflow-hidden">
+                  <div
+                    className="h-full bg-crimson"
+                    style={{ width: `${currentItem.appraisal.chaosScore}%` }}
+                  />
+                </div>
+              </div>
 
-                  {/* Interactive Original vs. Forgery Drag-Reveal Slider */}
-                  {!currentItem.appraisal.confiscated && (
-                    <div className="flex flex-col gap-1.5">
-                      <div className="relative mx-auto h-[110px] w-[140px] overflow-hidden border border-gold-dim bg-velvet-deep">
-                        {/* Base: Forgery */}
+              {/* Accuracy + Color Match + Half-Blurred Mini Split Preview */}
+              <div className="relative overflow-hidden border border-felt-border bg-gallery/85 p-2">
+                <div className="grid grid-cols-2 gap-2 text-[10px] font-mono mb-2">
+                  <div className="bg-velvet-deep px-2 py-1 border border-felt-border flex justify-between">
+                    <span className="text-cream-dim">Accuracy</span>
+                    <span
+                      className={`font-bold text-gold ${
+                        passUnlocked ? "" : "blur-[3px]"
+                      }`}
+                    >
+                      {passUnlocked
+                        ? `${currentItem.appraisal.proportionScore}%`
+                        : "??%"}
+                    </span>
+                  </div>
+                  <div className="bg-velvet-deep px-2 py-1 border border-felt-border flex justify-between">
+                    <span className="text-cream-dim">Color Match</span>
+                    <span
+                      className={`font-bold text-gold ${
+                        passUnlocked ? "" : "blur-[3px]"
+                      }`}
+                    >
+                      {passUnlocked
+                        ? `${currentItem.appraisal.colorMatchScore}%`
+                        : "??%"}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Live Mini Original vs. Forgery Split Preview */}
+                {!currentItem.appraisal.confiscated && (
+                  <div className="flex flex-col gap-1.5">
+                    <div className="relative mx-auto h-[106px] w-[144px] overflow-hidden border-2 border-felt-border bg-velvet-deep">
+                      {/* Right/Base: Forgery (frosted when locked, crisp when unlocked) */}
+                      {/* eslint-disable-next-line @next/next/no-img-element */}
+                      <img
+                        src={currentItem.submission.compositeDataUrl}
+                        alt="Your forgery"
+                        className={`pixelated absolute inset-0 h-full w-full object-cover ${
+                          passUnlocked ? "" : "blur-[4px]"
+                        }`}
+                      />
+                      {/* Left Overlay: Crisp Original */}
+                      <div
+                        style={{ width: `${passUnlocked ? compareSplit : 50}%` }}
+                        className="absolute inset-y-0 left-0 overflow-hidden border-r-2 border-gold"
+                      >
                         {/* eslint-disable-next-line @next/next/no-img-element */}
                         <img
-                          src={currentItem.submission.compositeDataUrl}
-                          alt="Your forgery"
-                          className="pixelated absolute inset-0 h-full w-full object-cover"
+                          src={currentItem.submission.artwork.imagePath}
+                          alt="Original masterpiece"
+                          className="pixelated h-full w-[144px] max-w-none object-cover"
                         />
-                        {/* Clipped Overlay: Original */}
-                        <div
-                          style={{ width: `${compareSplit}%` }}
-                          className="absolute inset-y-0 left-0 overflow-hidden border-r-2 border-gold-bright"
-                        >
-                          {/* eslint-disable-next-line @next/next/no-img-element */}
-                          <img
-                            src={currentItem.submission.artwork.imagePath}
-                            alt="Original masterpiece"
-                            className="pixelated h-full w-[140px] max-w-none object-cover"
-                          />
-                        </div>
-                        <span className="absolute top-1 left-1 bg-gallery/85 px-1 font-pixel text-[6px] text-gold-bright">
-                          ORIG
-                        </span>
-                        <span className="absolute top-1 right-1 bg-gallery/85 px-1 font-pixel text-[6px] text-crimson">
-                          FAKE
-                        </span>
                       </div>
+                      <span className="absolute top-1 left-1 bg-gallery/90 px-1 font-pixel text-[6px] text-gold">
+                        ORIG
+                      </span>
+                      <span className="absolute top-1 right-1 bg-gallery/90 px-1 font-pixel text-[6px] text-crimson">
+                        {passUnlocked ? "FAKE" : "LOCKED"}
+                      </span>
+                    </div>
 
+                    {passUnlocked ? (
                       <input
                         type="range"
                         min={0}
@@ -520,24 +604,21 @@ export function VerdictScreen({
                         onChange={(e) => setCompareSplit(Number(e.target.value))}
                         className="w-full accent-gold cursor-pointer"
                       />
-                    </div>
-                  )}
-                </div>
-
-                {!passUnlocked && (
-                  <div className="absolute inset-0 flex flex-col items-center justify-center bg-gallery/55 p-2 text-center">
-                    <PixelButton
-                      variant="gold"
-                      size="sm"
-                      onClick={() =>
-                        onOpenPaywall(
-                          "forensics",
-                          "UNLOCK CURATOR'S FORENSICS + ORIGINAL SLIDER"
-                        )
-                      }
-                    >
-                      [ 🔓 UNLOCK FORENSICS ]
-                    </PixelButton>
+                    ) : (
+                      <PixelButton
+                        variant="gold"
+                        size="sm"
+                        fullWidth
+                        onClick={() =>
+                          onOpenPaywall(
+                            "forensics",
+                            "UNLOCK ORIGINAL VS. FORGERY SLIDER & SCORES"
+                          )
+                        }
+                      >
+                        [ 🔓 UNLOCK COMPARISON &amp; SCORES ]
+                      </PixelButton>
+                    )}
                   </div>
                 )}
               </div>
@@ -546,39 +627,20 @@ export function VerdictScreen({
         </div>
       )}
 
-      {/* Hook D: 3 Collector's Plaque Frame Selector + Viral Share Actions */}
-      <div className="shrink-0 flex flex-col gap-2">
-        <div className="grid grid-cols-3 gap-1.5">
-          {FRAME_OPTIONS.map((opt) => {
-            const active = frameStyle === opt.id;
-            const locked = opt.proOnly && !passUnlocked;
-            return (
-              <button
-                key={opt.id}
-                type="button"
-                onClick={() => handleSelectFrame(opt.id, opt.proOnly)}
-                className={`px-1.5 py-1.5 border-2 font-pixel text-[7px] uppercase cursor-pointer text-center ${
-                  active
-                    ? "border-gold-bright bg-gold text-ink"
-                    : "border-gold-dim/70 bg-velvet-deep text-cream/85 hover:border-gold"
-                }`}
-              >
-                {opt.label} {locked ? "🔒" : ""}
-              </button>
-            );
-          })}
-        </div>
-
+      {/* Viral Share Actions (Dynamic CTA if previewing locked Gold/Interpol frame) */}
+      <div className="shrink-0 flex flex-col gap-2.5">
         <PixelButton
           variant="gold"
           size="md"
           fullWidth
           disabled={isExporting}
-          onClick={() => void handleDownloadPlaque()}
+          onClick={() => void handlePrimaryShareClick()}
         >
           {isExporting
             ? "RENDERING 1080×1920 PNG..."
-            : "[ DOWNLOAD 9:16 SHARE PLAQUE ]"}
+            : isSelectedFrameLocked
+              ? "[ 🔓 UNLOCK FRAME TO DOWNLOAD ]"
+              : "[ DOWNLOAD 9:16 SHARE PLAQUE ]"}
         </PixelButton>
 
         <PixelButton
@@ -591,22 +653,30 @@ export function VerdictScreen({
         </PixelButton>
       </div>
 
+      {/* C. Compact "Pass Perks" Scannable 1-Line Highlight Strip */}
+      <div className="shrink-0 bg-velvet-deep border-2 border-gold-dim/80 px-2.5 py-2 text-center">
+        <p className="font-mono text-[10px] font-bold text-gold-bright leading-snug">
+          🔄 Instant Rematches • 🖼️ 6 Boss Paintings • 👑 Gold &amp; Interpol
+          Plaques
+        </p>
+      </div>
+
       {/* Post-Game Stack Directly Below */}
-      <div className="shrink-0 border-t-2 border-gold-dim/50 pt-3 flex flex-col gap-2.5 pb-2">
+      <div className="shrink-0 flex flex-col gap-2.5 pb-2">
         {/* 1. Live Countdown Timer to Tomorrow's Daily Heist */}
-        <div className="flex items-center justify-between bg-velvet-deep border-2 border-gold-dim/70 px-3 py-2">
-          <span className="font-pixel text-[8px] text-cream/80 uppercase">
+        <div className="flex items-center justify-between bg-velvet-deep border-2 border-felt-border px-3 py-2">
+          <span className="font-pixel text-[8px] text-cream-dim uppercase">
             NEXT DAILY HEIST
           </span>
-          <span className="font-pixel text-[10px] text-gold-bright tabular-nums">
+          <span className="font-pixel text-[10px] text-gold tabular-nums">
             {midnightClock}
           </span>
         </div>
 
-        {/* Hook C: Visual "Locked Museum Wing" Horizontal Gallery */}
+        {/* Visual "Locked Museum Wing" Horizontal Gallery */}
         <div>
           <div className="mb-1.5 flex items-center justify-between">
-            <span className="font-pixel text-[8px] text-gold-bright uppercase">
+            <span className="font-pixel text-[8px] text-gold uppercase">
               {passUnlocked
                 ? "★ ARCHIVE WING UNLOCKED"
                 : "🔒 LOCKED MUSEUM WING (6 MASTERPIECES)"}
@@ -628,9 +698,9 @@ export function VerdictScreen({
                     );
                   }
                 }}
-                className="group shrink-0 w-[104px] border-2 border-gold-dim bg-velvet-deep p-1.5 text-left hover:border-gold-bright cursor-pointer transition-colors"
+                className="group shrink-0 w-[104px] border-2 border-felt-border bg-velvet-deep p-1.5 text-left hover:border-gold cursor-pointer transition-colors"
               >
-                <div className="relative h-[78px] w-full overflow-hidden border border-gold-dim/60 bg-gallery">
+                <div className="relative h-[78px] w-full overflow-hidden border border-felt-border bg-gallery">
                   {/* eslint-disable-next-line @next/next/no-img-element */}
                   <img
                     src={art.imagePath}
@@ -651,7 +721,7 @@ export function VerdictScreen({
                   {!passUnlocked && (
                     <span
                       aria-hidden="true"
-                      className="absolute inset-0 flex items-center justify-center bg-gallery/30 text-lg drop-shadow-[0_2px_2px_#000]"
+                      className="absolute inset-0 flex items-center justify-center bg-gallery/35 text-lg drop-shadow-[0_2px_2px_#0A221B]"
                     >
                       🔒
                     </span>
@@ -665,7 +735,7 @@ export function VerdictScreen({
           </div>
         </div>
 
-        {/* Hook D: Personal Museum Wall + Custom Friend Challenge */}
+        {/* Personal Museum Wall + Custom Friend Challenge */}
         <div className="grid grid-cols-2 gap-2">
           <PixelButton
             variant="velvet"
@@ -702,21 +772,21 @@ export function VerdictScreen({
           <button
             type="button"
             onClick={onPlayAgain}
-            className="font-mono text-[11px] font-bold text-gold-bright hover:underline cursor-pointer"
+            className="font-mono text-[11px] font-bold text-gold hover:underline cursor-pointer"
           >
             ↻ Replay
           </button>
           <button
             type="button"
             onClick={onBackToLobby}
-            className="font-mono text-[11px] text-cream/75 hover:text-cream cursor-pointer"
+            className="font-mono text-[11px] text-cream-dim hover:text-cream cursor-pointer"
           >
             Lobby
           </button>
           <button
             type="button"
             onClick={onResetDemo}
-            className="font-mono text-[10px] text-cream/45 hover:text-crimson cursor-pointer"
+            className="font-mono text-[10px] text-cream-dim/70 hover:text-crimson cursor-pointer"
           >
             [Reset Demo]
           </button>

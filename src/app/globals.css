@@ -1,31 +1,34 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-gallery: #14110f;
-  --color-velvet: #1e1915;
-  --color-velvet-deep: #171310;
-  --color-velvet-crimson: #7d1927;
-  --color-gold: #e6b835;
-  --color-gold-bright: #f5c542;
-  --color-gold-dim: #9c7316;
-  --color-cream: #f4ebd9;
-  --color-cream-dim: #d8ccb4;
-  --color-crimson: #c93b3b;
-  --color-crimson-dim: #8a2222;
-  --color-ink: #1a1410;
+  --color-gallery: #0A221B;
+  --color-velvet: #13382C;
+  --color-velvet-deep: #0E2B22;
+  --color-felt-border: #1E5241;
+  --color-velvet-crimson: #1E5241;
+  --color-gold: #F4C95D;
+  --color-gold-bright: #FFE49E;
+  --color-gold-dim: #9E7B22;
+  --color-cream: #FAF6EE;
+  --color-cream-dim: #A3C2B7;
+  --color-crimson: #E04F5F;
+  --color-crimson-dim: #9E2B39;
+  --color-ink: #0A221B;
 
   --font-pixel: var(--font-press-start-2p), "Courier New", monospace;
   --font-mono: var(--font-space-mono), ui-monospace, SFMono-Regular, monospace;
 }
 
 :root {
-  --bg-gallery: #14110f;
-  --bg-velvet: #1e1915;
-  --accent-gold: #f5c542;
-  --accent-gold-shadow: #9c7316;
-  --accent-crimson-velvet: #7d1927;
-  --surface-cream: #f4ebd9;
-  --alert-crimson: #c93b3b;
+  --bg-gallery: #0A221B;
+  --bg-velvet: #13382C;
+  --border-felt: #1E5241;
+  --accent-gold: #F4C95D;
+  --accent-gold-hi: #FFE49E;
+  --accent-gold-shadow: #9E7B22;
+  --surface-cream: #FAF6EE;
+  --text-muted: #A3C2B7;
+  --alert-crimson: #E04F5F;
 }
 
 html,
@@ -55,7 +58,7 @@ body {
   -webkit-touch-callout: default;
 }
 
-/* Crisp nearest-neighbor rendering + slight vibrant pop for 16-bit paintings */
+/* Crisp nearest-neighbor rendering + vibrant pop for 16-bit paintings */
 .pixelated {
   image-rendering: pixelated;
   image-rendering: crisp-edges;
@@ -67,52 +70,52 @@ body {
   filter: contrast(1.07) saturate(1.15);
 }
 
-/* Layered 16-bit Grand Gallery backdrop with warm overhead spotlight & velvet crimson depth */
+/* Emerald Vault Auction House backdrop: Deep Hunter Green + warm overhead spotlight */
 .gallery-backdrop {
-  background-color: #14100e;
+  background-color: #0A221B;
   background-image:
-    radial-gradient(ellipse 68% 45% at 50% 0%, rgba(245, 197, 66, 0.2), transparent 65%),
-    radial-gradient(ellipse 90% 60% at 50% 100%, rgba(125, 25, 39, 0.28), transparent 70%),
+    radial-gradient(ellipse 72% 46% at 50% 0%, rgba(255, 228, 158, 0.16), transparent 64%),
+    radial-gradient(ellipse 90% 60% at 50% 100%, rgba(30, 82, 65, 0.35), transparent 72%),
     repeating-linear-gradient(
       90deg,
-      rgba(125, 25, 39, 0.08) 0px,
-      rgba(125, 25, 39, 0.08) 6px,
-      transparent 6px,
-      transparent 22px
+      rgba(30, 82, 65, 0.16) 0px,
+      rgba(30, 82, 65, 0.16) 4px,
+      transparent 4px,
+      transparent 24px
     );
 }
 
 /* Warm museum overhead spotlight behind the framed artwork */
 .museum-spotlight {
   background-image:
-    radial-gradient(circle at 50% 24%, rgba(245, 197, 66, 0.16), transparent 62%),
-    linear-gradient(180deg, rgba(125, 25, 39, 0.14) 0%, rgba(20, 17, 15, 0) 45%);
+    radial-gradient(circle at 50% 22%, rgba(255, 228, 158, 0.14), transparent 60%),
+    linear-gradient(180deg, rgba(30, 82, 65, 0.22) 0%, rgba(10, 34, 27, 0) 48%);
 }
 
-/* 16-bit beveled antique-gold pixel border system (zero blur) */
+/* 16-bit beveled Champagne Gold pixel border system (zero blur) */
 .pixel-box {
   position: relative;
   border: 0;
   box-shadow:
-    0 -3px 0 0 var(--px-border, #f5c542),
-    0 3px 0 0 var(--px-border-lo, #9c7316),
-    -3px 0 0 0 var(--px-border, #f5c542),
-    3px 0 0 0 var(--px-border-lo, #9c7316),
-    0 6px 0 0 var(--px-drop, rgba(0, 0, 0, 0.6)),
-    inset 0 3px 0 0 var(--px-hi, rgba(255, 240, 190, 0.18)),
-    inset 0 -3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.45));
+    0 -3px 0 0 var(--px-border, #FFE49E),
+    0 3px 0 0 var(--px-border-lo, #9E7B22),
+    -3px 0 0 0 var(--px-border, #F4C95D),
+    3px 0 0 0 var(--px-border-lo, #9E7B22),
+    0 6px 0 0 var(--px-drop, rgba(4, 15, 12, 0.65)),
+    inset 0 3px 0 0 var(--px-hi, rgba(255, 228, 158, 0.16)),
+    inset 0 -3px 0 0 var(--px-lo, rgba(10, 34, 27, 0.55));
 }
 
 .pixel-box-sm {
   position: relative;
   border: 0;
   box-shadow:
-    0 -2px 0 0 var(--px-border, #f5c542),
-    0 2px 0 0 var(--px-border-lo, #9c7316),
-    -2px 0 0 0 var(--px-border, #f5c542),
-    2px 0 0 0 var(--px-border-lo, #9c7316),
-    inset 0 2px 0 0 var(--px-hi, rgba(255, 240, 190, 0.16)),
-    inset 0 -2px 0 0 var(--px-lo, rgba(0, 0, 0, 0.35));
+    0 -2px 0 0 var(--px-border, #FFE49E),
+    0 2px 0 0 var(--px-border-lo, #9E7B22),
+    -2px 0 0 0 var(--px-border, #F4C95D),
+    2px 0 0 0 var(--px-border-lo, #9E7B22),
+    inset 0 2px 0 0 var(--px-hi, rgba(255, 228, 158, 0.14)),
+    inset 0 -2px 0 0 var(--px-lo, rgba(10, 34, 27, 0.45));
 }
 
 /* 3D Tactile 16-bit button press states */
@@ -124,33 +127,33 @@ body {
   -webkit-tap-highlight-color: transparent;
   transition: transform 60ms steps(2), filter 80ms linear, box-shadow 60ms steps(2);
   box-shadow:
-    0 -3px 0 0 var(--px-border, #f5c542),
-    0 3px 0 0 var(--px-border-lo, #9c7316),
-    -3px 0 0 0 var(--px-border, #f5c542),
-    3px 0 0 0 var(--px-border-lo, #9c7316),
-    0 6px 0 0 var(--px-depth, #5c4610),
+    0 -3px 0 0 var(--px-border, #FFE49E),
+    0 3px 0 0 var(--px-border-lo, #9E7B22),
+    -3px 0 0 0 var(--px-border, #F4C95D),
+    3px 0 0 0 var(--px-border-lo, #9E7B22),
+    0 6px 0 0 var(--px-depth, #061712),
     inset 0 3px 0 0 var(--px-hi, rgba(255, 255, 255, 0.32)),
-    inset 0 -3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.28));
+    inset 0 -3px 0 0 var(--px-lo, rgba(10, 34, 27, 0.28));
 }
 
 .pixel-btn:hover:not(:disabled) {
-  filter: brightness(1.08);
+  filter: brightness(1.06);
 }
 
 .pixel-btn:active:not(:disabled) {
   transform: translateY(4px);
   box-shadow:
-    0 -3px 0 0 var(--px-border, #f5c542),
-    0 3px 0 0 var(--px-border-lo, #9c7316),
-    -3px 0 0 0 var(--px-border, #f5c542),
-    3px 0 0 0 var(--px-border-lo, #9c7316),
-    0 2px 0 0 var(--px-depth, #5c4610),
-    inset 0 3px 0 0 var(--px-lo, rgba(0, 0, 0, 0.3)),
-    inset 0 -2px 0 0 var(--px-hi, rgba(255, 255, 255, 0.15));
+    0 -3px 0 0 var(--px-border, #FFE49E),
+    0 3px 0 0 var(--px-border-lo, #9E7B22),
+    -3px 0 0 0 var(--px-border, #F4C95D),
+    3px 0 0 0 var(--px-border-lo, #9E7B22),
+    0 2px 0 0 var(--px-depth, #061712),
+    inset 0 3px 0 0 var(--px-lo, rgba(10, 34, 27, 0.3)),
+    inset 0 -2px 0 0 var(--px-hi, rgba(255, 255, 255, 0.16));
 }
 
 .pixel-btn:focus-visible {
-  outline: 2px solid #f4ebd9;
+  outline: 2px solid #FAF6EE;
   outline-offset: 5px;
 }
 
@@ -163,33 +166,33 @@ body {
    GAMEPLAY & TACTILE JUICE ANIMATIONS
    ========================================== */
 
-/* Subtle dark pixel checkerboard inside the cutout mask */
+/* Subtle felt-green pixel checkerboard inside the cutout mask */
 .cutout-checkerboard {
-  background-color: #1b1613;
+  background-color: #0E2B22;
   background-image:
-    linear-gradient(45deg, #27201b 25%, transparent 25%),
-    linear-gradient(-45deg, #27201b 25%, transparent 25%),
-    linear-gradient(45deg, transparent 75%, #27201b 75%),
-    linear-gradient(-45deg, transparent 75%, #27201b 75%);
+    linear-gradient(45deg, #163E31 25%, transparent 25%),
+    linear-gradient(-45deg, #163E31 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #163E31 75%),
+    linear-gradient(-45deg, transparent 75%, #163E31 75%);
   background-size: 12px 12px;
   background-position: 0 0, 0 6px, 6px -6px, -6px 0;
 }
 
-/* Pulsing antique-gold target highlight during Memorize Peek */
+/* Pulsing Champagne Gold target highlight during Memorize Peek */
 @keyframes pulseGoldZone {
   0%, 100% {
     box-shadow:
-      0 0 0 2px #14110f,
-      0 0 0 4px #f5c542,
-      inset 0 0 0 2px rgba(245, 197, 66, 0.35);
-    background-color: rgba(245, 197, 66, 0.08);
+      0 0 0 2px #0A221B,
+      0 0 0 4px #F4C95D,
+      inset 0 0 0 2px rgba(244, 201, 93, 0.35);
+    background-color: rgba(244, 201, 93, 0.08);
   }
   50% {
     box-shadow:
-      0 0 0 2px #14110f,
-      0 0 0 5px #fff0a8,
-      inset 0 0 0 3px rgba(245, 197, 66, 0.55);
-    background-color: rgba(245, 197, 66, 0.24);
+      0 0 0 2px #0A221B,
+      0 0 0 5px #FFE49E,
+      inset 0 0 0 3px rgba(255, 228, 158, 0.55);
+    background-color: rgba(255, 228, 158, 0.24);
   }
 }
 
@@ -244,13 +247,13 @@ body {
   animation: curatorBob 0.55s steps(2) infinite;
 }
 
-/* Pulsing crimson vignette for final 7 seconds of drawing */
+/* Pulsing crisp-red vignette for final 7 seconds of drawing */
 @keyframes urgentVignettePulse {
   0%, 100% {
-    box-shadow: inset 0 0 28px 6px rgba(201, 59, 59, 0.35);
+    box-shadow: inset 0 0 28px 6px rgba(224, 79, 95, 0.35);
   }
   50% {
-    box-shadow: inset 0 0 54px 16px rgba(201, 59, 59, 0.72);
+    box-shadow: inset 0 0 54px 16px rgba(224, 79, 95, 0.72);
   }
 }
 
